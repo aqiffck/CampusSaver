@@ -16,3 +16,5 @@ out/
 .classpath
 .vscode/
 .DS_Store
+.idea/
+*.iml
