@@ -73,7 +73,21 @@ public class SponsorReportService {
         } else {
             sb.append(AIService.sponsorWording(student.getName(), total, academic, academicPercent).trim());
         }
-        sb.append("\n\nFigures are calculated by CampusSaver. The summary wording is AI-assisted.\n");
+            sb.append("\nSummary:\n");
+        boolean aiWritten = false;
+        if (total == 0) {
+            sb.append("No expenses have been recorded yet.");
+        } else {
+            String wording = AIService.sponsorWording(student.getName(), total, academic, academicPercent).trim();
+            String template = AIService.fallbackSponsorWording(student.getName(), total, academic, academicPercent).trim();
+            aiWritten = !wording.equals(template);
+            sb.append(wording);
+        }
+        if (aiWritten) {
+            sb.append("\n\nFigures are calculated by CampusSaver. The summary wording is AI-assisted.\n");
+        } else {
+            sb.append("\n\nFigures are calculated by CampusSaver.\n");
+        }
         return sb.toString();
     }
 
