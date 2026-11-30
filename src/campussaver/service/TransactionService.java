@@ -34,7 +34,7 @@ public class TransactionService {
         if (cents <= 0) {
             throw new IllegalArgumentException("Expense amount must be greater than 0.");
         }
-
+        date = validDate(date);
         String safeDesc = (desc == null) ? "" : desc.replace("|", "/").trim();
         String safeCategory = (category == null) ? "Other" : category.replace("|", "/").trim();
 
@@ -80,6 +80,7 @@ public class TransactionService {
         if (u == null) {
             throw new IllegalArgumentException("Student user cannot be null.");
         }
+        date = validDate(date);
         long roundUpCents = Money.roundUpToRinggit(expenseCents);
         if (roundUpCents <= 0) {
             return null;
@@ -243,7 +244,20 @@ public class TransactionService {
         } else {
             this.transactionCount = count;
         }
-        this.idSequence = this.transactionCount + 1;
+                int max = 0;
+        for (int i = 0; i < this.transactionCount; i++) {
+            if (transactions[i] == null || transactions[i].getId() == null) continue;
+            String id = transactions[i].getId().trim().toUpperCase();
+            if (id.length() > 1 && id.startsWith("T")) {
+                try {
+                    int num = Integer.parseInt(id.substring(1));
+                    if (num > max) max = num;
+                } catch (NumberFormatException ignored) {
+                    // skip non-standard IDs
+                }
+            }
+        }
+        this.idSequence = Math.max(max, this.transactionCount) + 1;
     }
 
     public SavingsGoal[] getGoals() {
@@ -262,10 +276,37 @@ public class TransactionService {
         } else {
             this.goalCount = count;
         }
-        this.goalSequence = this.goalCount + 1;
+                 int max = 0;
+        for (int i = 0; i < this.goalCount; i++) {
+            if (goals[i] == null || goals[i].getGoalId() == null) continue;
+            String id = goals[i].getGoalId().trim().toUpperCase();
+            if (id.length() > 1 && id.startsWith("G")) {
+                try {
+                    int num = Integer.parseInt(id.substring(1));
+                    if (num > max) max = num;
+                } catch (NumberFormatException ignored) {
+                    // skip non-standard IDs
+                }
+            }
+        }
+        this.goalSequence = Math.max(max, this.goalCount) + 1;
     }
 
     // --- Private Helpers ---
+    
+    /** Accepts only a real date as yyyy-MM-dd. Returns it trimmed, or throws IllegalArgumentException. */
+    private static String validDate(String date) {
+        if (date == null) {
+            throw new IllegalArgumentException("Date is required (yyyy-MM-dd).");
+        }
+        String d = date.trim();
+        try {
+            java.time.LocalDate.parse(d);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new IllegalArgumentException("Date must be a real date in yyyy-MM-dd format.");
+        }
+        return d;
+    }
 
     private SavingsGoal findFirstGoalForUser(String userId) {
         if (userId == null) return null;
