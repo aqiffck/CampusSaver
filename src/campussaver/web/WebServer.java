@@ -2,7 +2,9 @@ package campussaver.web;
 
 import campussaver.model.BudgetPlan;
 import campussaver.model.StudentUser;
+import campussaver.service.AIService;
 import campussaver.service.BudgetService;
+import campussaver.service.PredictorService;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.File;
@@ -28,11 +30,52 @@ public class WebServer {
                 send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
             }
         });
-                server.createContext("/api/budget", this::handleBudget);
-        // more endpoints go here: /api/tips, /api/survival, ...
+        server.createContext("/api/budget", this::handleBudget);
+        server.createContext("/api/tips", this::handleTips);
+        // more endpoints go here: /api/survival, ...
         server.createContext("/", this::serveStatic);
         server.start();
-    } 
+    }
+
+    private void handleTips(HttpExchange ex) throws IOException {
+        try {
+            String q = ex.getRequestURI().getRawQuery();
+            String living = StudentUser.COMMUTER.equalsIgnoreCase(param(q, "living", ""))
+                    ? StudentUser.COMMUTER : StudentUser.HOSTEL;
+            long budget = num(q, "budget", "100000");
+            long spent = num(q, "spent", "0");
+            long day = num(q, "day", "1");
+            if (budget <= 0 || spent < 0 || day < 1 || day > 31) {
+                send(ex, 400, "application/json; charset=utf-8",
+                        "{\"error\":\"budget and spent must be cents (budget > 0), day must be 1-31\"}");
+                return;
+            }
+            StudentUser u = new StudentUser("TEMP", param(q, "name", "Student"),
+                    param(q, "currency", "MYR"), living, false, budget);
+            PredictorService p = new PredictorService();
+            int d = (int) day;
+            long projected = p.projectedMonthEnd(spent, d);
+            int runway = p.remainingRunwayDays(u, spent, d);
+            boolean over = p.isOverspending(u, spent, d);
+            boolean low = p.isLowRunway(u, spent, d);
+            String tip = AIService.tips(budget, spent, projected, runway);
+            send(ex, 200, "application/json; charset=utf-8",
+                    "{\"overspending\":" + over + ",\"projectedCents\":" + projected
+                    + ",\"runwayDays\":" + runway + ",\"lowRunway\":" + low
+                    + ",\"tip\":\"" + esc(tip) + "\"}");
+        } catch (Exception e) {
+            send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
+        }
+    }
+
+    /** Reads a whole number from the query; returns -1 if it is not a valid number. */
+    private static long num(String query, String key, String def) {
+        try {
+            return Long.parseLong(param(query, key, def));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
 
     private void handleBudget(HttpExchange ex) throws IOException {
         try {
