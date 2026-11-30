@@ -29,7 +29,7 @@ public class UserService {
             throw new IllegalArgumentException("Monthly budget must be greater than 0.");
         }
 
-        String cleanName = name.trim();
+        String cleanName = cleanText(name);
         if (isDuplicateStudentName(cleanName)) {
             throw new IllegalArgumentException("A student with the name \"" + cleanName + "\" already exists.");
         }
@@ -50,11 +50,11 @@ public class UserService {
         if (name == null || name.trim().isEmpty()) {
             throw new IllegalArgumentException("Admin name cannot be empty.");
         }
-        String cleanDept = (department == null) ? "" : department.trim();
+             String cleanDept = cleanText(department);
 
         ensureCapacity();
         String id = String.format("A%03d", nextAdminSeq++);
-        AdminUser admin = new AdminUser(id, name.trim(), DEFAULT_CURRENCY, cleanDept);
+        AdminUser admin = new AdminUser(id, cleanText(name), DEFAULT_CURRENCY, cleanDept);
         users[userCount++] = admin;
         return admin;
     }
@@ -74,7 +74,12 @@ public class UserService {
         }
         return null;
     }
-
+    /** Trims text and removes the file delimiter and line breaks so users.txt never breaks. */
+    private static String cleanText(String text) {
+        if (text == null) return "";
+        return text.replace("|", "/").replace("\n", " ").replace("\r", " ").trim();
+    }
+    
     public User[] getUsers() {
         return users;
     }
