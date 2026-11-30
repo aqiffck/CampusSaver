@@ -1,10 +1,13 @@
 package campussaver.web;
 
 import campussaver.model.BudgetPlan;
+import campussaver.model.ExpenseTransaction;
 import campussaver.model.StudentUser;
+import campussaver.model.Transaction;
 import campussaver.service.AIService;
 import campussaver.service.BudgetService;
 import campussaver.service.PredictorService;
+import campussaver.service.SponsorReportService;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.File;
@@ -33,7 +36,8 @@ public class WebServer {
         server.createContext("/api/budget", this::handleBudget);
         server.createContext("/api/tips", this::handleTips);
         server.createContext("/api/survival", this::handleSurvival);
-        // more endpoints go here: /api/sponsor-report, /api/rates/refresh
+        server.createContext("/api/sponsor-report", this::handleSponsorReport);
+        // more endpoints go here: /api/rates/refresh
         server.createContext("/", this::serveStatic);
         server.start();
     }
@@ -66,7 +70,47 @@ public class WebServer {
             send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
         }
     }
-
+    private void handleSponsorReport(HttpExchange ex) throws IOException {
+        try {
+            String q = ex.getRequestURI().getRawQuery();
+            long budget = num(q, "budget", "100000");
+            long academic = num(q, "academic", "0");
+            long personal = num(q, "personal", "0");
+            if (budget <= 0 || academic < 0 || personal < 0) {
+                send(ex, 400, "application/json; charset=utf-8",
+                        "{\"error\":\"budget must be > 0; academic and personal must be cents >= 0\"}");
+                return;
+            }
+            StudentUser u = new StudentUser("TEMP", param(q, "name", "Student"),
+                    param(q, "currency", "MYR"), StudentUser.HOSTEL, false, budget);
+            Transaction[] tx = new Transaction[2];
+            int n = 0;
+            if (academic > 0) {
+                tx[n++] = new ExpenseTransaction("T1", "TEMP", academic, "2026-11-30",
+                        "Academic spending", "Books", true);
+            }
+            if (personal > 0) {
+                tx[n++] = new ExpenseTransaction("T2", "TEMP", personal, "2026-11-30",
+                        "Personal spending", "Food", false);
+            }
+            String report = SponsorReportService.buildReport(u, tx, n);
+            long total = academic + personal;
+            int academicPercent = total == 0 ? 0 : (int) ((academic * 100 + total / 2) / total);
+            String[] lines = report.split("\n", -1);
+            StringBuilder rb = new StringBuilder();
+            for (int i = 0; i < lines.length; i++) {
+                if (i > 0) rb.append("\\n");
+                rb.append(esc(lines[i]));
+            }
+            send(ex, 200, "application/json; charset=utf-8",
+                    "{\"totalCents\":" + total + ",\"academicCents\":" + academic
+                    + ",\"personalCents\":" + personal + ",\"academicPercent\":" + academicPercent
+                    + ",\"report\":\"" + rb + "\"}");
+        } catch (Exception e) {
+            send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
+        }
+    }
+    
     private void handleTips(HttpExchange ex) throws IOException {
         try {
             String q = ex.getRequestURI().getRawQuery();
