@@ -291,7 +291,30 @@ public class TransactionService {
         }
         this.goalSequence = Math.max(max, this.goalCount) + 1;
     }
+    /** Adds a transaction loaded from file. Skips null and duplicate IDs. Returns true if added. */
+    public boolean addLoadedTransaction(Transaction t) {
+        if (t == null || t.getId() == null || t.getId().trim().isEmpty()) return false;
+        for (int i = 0; i < transactionCount; i++) {
+            if (transactions[i] != null && transactions[i].getId().equalsIgnoreCase(t.getId())) return false;
+        }
+        ensureTransactionCapacity();
+        transactions[transactionCount++] = t;
+        setLoadedCount(transactionCount);
+        return true;
+    }
 
+    /** Adds a goal loaded from file. Skips null and duplicate IDs. Returns true if added. */
+    public boolean addLoadedGoal(SavingsGoal g) {
+        if (g == null || g.getGoalId() == null || g.getGoalId().trim().isEmpty()) return false;
+        for (int i = 0; i < goalCount; i++) {
+            if (goals[i] != null && goals[i].getGoalId().equalsIgnoreCase(g.getGoalId())) return false;
+        }
+        ensureGoalCapacity();
+        goals[goalCount++] = g;
+        setLoadedGoalCount(goalCount);
+        return true;
+    }
+    
     // --- Private Helpers ---
     
     /** Accepts only a real date as yyyy-MM-dd. Returns it trimmed, or throws IllegalArgumentException. */
