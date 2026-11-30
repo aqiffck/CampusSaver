@@ -125,7 +125,7 @@ public class WebServer {
             send(ex, 200, "application/json; charset=utf-8",
                     "{\"lowRunway\":" + low + ",\"runwayDays\":" + runway
                     + ",\"remainingCents\":" + remaining
-                    + ",\"plan\":\"" + esc(plan) + "\"}");
+                    + ",\"plan\":\"" + escLines(plan) + "\"}");
         } catch (Exception e) {
             send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
         }
@@ -196,7 +196,7 @@ public class WebServer {
             send(ex, 200, "application/json; charset=utf-8",
                     "{\"overspending\":" + over + ",\"projectedCents\":" + projected
                     + ",\"runwayDays\":" + runway + ",\"lowRunway\":" + low
-                    + ",\"tip\":\"" + esc(tip) + "\"}");
+                    + ",\"tip\":\"" + escLines(tip) + "\"}");
         } catch (Exception e) {
             send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
         }
@@ -261,7 +261,16 @@ public class WebServer {
         }
         return def;
     }
-
+    /** Like esc(), but keeps line breaks as \n in the JSON. */
+    private static String escLines(String s) {
+        String[] lines = s.split("\n", -1);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) sb.append("\\n");
+            sb.append(esc(lines[i]));
+        }
+        return sb.toString();
+    }
     private static String esc(String s) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < s.length(); i++) {
