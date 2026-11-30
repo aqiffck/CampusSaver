@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sponsor Report — CampusSaver</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav-shell">
+    <div class="container nav-bar">
+      <a href="index.html" class="brand">
+        <img src="assets/logo-50-30-20.png" alt="50/30/20 Logo" class="brand-logo" data-fallback="logo" />
+        <span>CampusSaver</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main Navigation">
+        <a href="index.html" class="nav-link">Home</a>
+        <a href="student.html" class="nav-link">Student</a>
+        <a href="admin.html" class="nav-link">Admin</a>
+        <a href="sponsor.html" class="nav-link active">Sponsor</a>
+      </nav>
+
+      <div class="nav-right">
+        <span id="serverStatus" class="status-chip status-checking">Checking...</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="container page-header">
+    <span class="eyebrow-tag tag-lavender">SPONSOR AUDIT</span>
+    <h1>Parent & Sponsor Summary</h1>
+    <p>Verified academic vs. personal spending report generated from <code>/api/sponsor-report</code>.</p>
+  </section>
+
+  <main class="container workspace">
+    <article class="pop-card report-wrap">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow-tag tag-lavender">VERIFIED STATEMENT</span>
+          <h2>Monthly Expenditure Report</h2>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+          <span class="code-chip">GET /api/sponsor-report</span>
+          <button type="button" id="downloadReportBtn" class="btn-dark" style="padding: 0.45rem 1rem; font-size: 0.84rem; white-space: nowrap;">
+            Download .txt
+          </button>
+        </div>
+      </div>
+
+      <!-- Temporary inputs until FileService persistence is wired -->
+      <form id="sponsorForm" class="grid-2" style="margin-top: 1rem;">
+        <label>
+          <span>Academic Spend (RM)</span>
+          <input type="number" id="spAcademicInput" min="0" step="0.01" required />
+        </label>
+        <label>
+          <span>Personal Spend (RM)</span>
+          <input type="number" id="spPersonalInput" min="0" step="0.01" required />
+        </label>
+        <div style="grid-column: 1 / -1;">
+          <button type="submit" class="btn-outline" style="padding: 0.48rem 1.1rem; font-size: 0.86rem;">
+            Regenerate Report
+          </button>
+        </div>
+      </form>
+
+      <p id="sponsorError" class="warn-toast hidden"></p>
+      <pre id="sponsorReportBox" class="report-card">Loading report...</pre>
+      <img src="assets/sponsor-stamp.png" alt="Verified Sponsor Seal" class="stamp-slot" data-fallback="stamp" />
+    </article>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

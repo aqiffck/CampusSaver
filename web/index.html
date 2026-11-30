@@ -1,1 +1,186 @@
-﻿<!DOCTYPE html><html><head><meta charset="utf-8"><title>CampusSaver</title></head><body><h1>CampusSaver</h1><p id="s">Checking server...</p><script>fetch("/api/ping").then(r=>r.json()).then(d=>document.getElementById("s").textContent="Server: "+d.status);</script></body></html>
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusSaver — Student Budget & Runway Tracker</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav-shell">
+    <div class="container nav-bar">
+      <a href="index.html" class="brand">
+        <img src="assets/logo-50-30-20.png" alt="50/30/20 Logo" class="brand-logo" data-fallback="logo" />
+        <span>CampusSaver</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main Navigation">
+        <a href="index.html" class="nav-link active">Home</a>
+        <a href="student.html" class="nav-link">Student</a>
+        <a href="admin.html" class="nav-link">Admin</a>
+        <a href="sponsor.html" class="nav-link">Sponsor</a>
+      </nav>
+
+      <div class="nav-right">
+        <span id="serverStatus" class="status-chip status-checking">Checking...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-body">
+    <!-- Hero Section with Dot-Grid & Floating Stickers -->
+    <section class="hero-stage">
+      <div class="container hero-inner">
+        <!-- Floating Corner Badges (Desktop) -->
+        <div class="float-badge float-left" aria-hidden="true">
+          <span class="float-dot" style="background: var(--gold);"></span>
+          <span>RM 8.40 → <strong>+RM 0.60 Jar</strong></span>
+        </div>
+        <div class="float-badge float-right" aria-hidden="true">
+          <span class="float-dot" style="background: var(--green);"></span>
+          <span>Runway: <strong>24 days</strong></span>
+        </div>
+
+        <div class="marquee-pill" aria-label="Highlights">
+          <div class="marquee-track">
+            <span>50 / 30 / 20 SMART SPLIT</span>
+            <i class="diamond d-blue"></i>
+            <span>EXACT INTEGER CENTS</span>
+            <i class="diamond d-green"></i>
+            <span>SKIP THE MONTH-END BROKE ERA</span>
+            <i class="diamond d-gold"></i>
+            <span>SPARE RINGGIT ROUND-UP JAR</span>
+            <i class="diamond d-coral"></i>
+            <span>LIVE RUNWAY & AI SURVIVAL COACH</span>
+            <i class="diamond d-lavender"></i>
+            <!-- Duplicate set for seamless infinite scroll -->
+            <span>50 / 30 / 20 SMART SPLIT</span>
+            <i class="diamond d-blue"></i>
+            <span>EXACT INTEGER CENTS</span>
+            <i class="diamond d-green"></i>
+            <span>SKIP THE MONTH-END BROKE ERA</span>
+            <i class="diamond d-gold"></i>
+            <span>SPARE RINGGIT ROUND-UP JAR</span>
+            <i class="diamond d-coral"></i>
+            <span>LIVE RUNWAY & AI SURVIVAL COACH</span>
+            <i class="diamond d-lavender"></i>
+          </div>
+        </div>
+
+        <h1 class="hero-title">The student budget<br />that never goes stale.</h1>
+        <p class="hero-sub">
+          Built for Malaysian university students—plan your monthly split, track every sen without rounding errors, and share clean reports with your sponsor.
+        </p>
+
+        <div class="hero-cta">
+          <a href="student.html" class="btn-dark">Open Student Workspace →</a>
+          <a href="sponsor.html" class="btn-outline">View Sponsor Statement</a>
+        </div>
+
+        <!-- Mascot Trio Strip -->
+        <div class="mascot-strip" aria-hidden="true">
+          <img src="assets/mascot-budget.png" alt="Budget Buddy" class="mascot-chip" data-fallback="buddy-blue" />
+          <img src="assets/mascot-jar.png" alt="Savings Jar Buddy" class="mascot-chip" data-fallback="buddy-green" />
+          <img src="assets/mascot-runway-low.png" alt="Runway Alert Buddy" class="mascot-chip" data-fallback="buddy-coral" />
+        </div>
+      </div>
+    </section>
+
+    <div class="checker-ribbon" aria-hidden="true"></div>
+
+    <!-- Section 1: 3-Step Workflow Strip -->
+    <section class="container section-block">
+      <div class="section-head">
+        <span class="eyebrow-tag tag-green">HOW IT WORKS</span>
+        <h2>Three minutes a day to stay out of the red</h2>
+        <p>From allowance day to finals week, every sen stays accounted for.</p>
+      </div>
+
+      <div class="steps-row">
+        <div class="step-card">
+          <span class="step-num" style="background: var(--blue-soft); color: #1d4ed8;">1</span>
+          <h3>Generate Your Split</h3>
+          <p>Pick Hostel or Commuter life to build an instant 100% category allocation tailored to your allowance.</p>
+        </div>
+
+        <div class="step-connector" aria-hidden="true"></div>
+
+        <div class="step-card">
+          <span class="step-num" style="background: var(--green-soft); color: #166534;">2</span>
+          <h3>Log & Sweep Change</h3>
+          <p>Record daily meals and books in exact cents, then round spare sen up into your semester emergency jar.</p>
+        </div>
+
+        <div class="step-connector" aria-hidden="true"></div>
+
+        <div class="step-card">
+          <span class="step-num" style="background: var(--lavender-soft); color: #5b21b6;">3</span>
+          <h3>Export Sponsor Audit</h3>
+          <p>Download a verified <code>.txt</code> report separating academic spend from personal spending in one click.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Highlight Bento Strip -->
+    <section class="container section-block" style="padding-top: 0;">
+      <div class="bento-banner">
+        <div class="bento-copy">
+          <span class="eyebrow-tag tag-gold">BUILT FOR CAMPUS LIFE</span>
+          <h2>Smart runway alerts before your wallet hits zero</h2>
+          <p>
+            CampusSaver scales your daily spending pace across a 30-day month. If your runway drops under 14 days, an AI survival plan steps in automatically.
+          </p>
+          <div class="bento-pills">
+            <span class="mini-pill pill-green">Zero Floating-Point Drift</span>
+            <span class="mini-pill pill-coral"><14 Day Survival Coach</span>
+          </div>
+        </div>
+        <div class="bento-art-box">
+          <img src="assets/hero-banner-art.png" alt="CampusSaver Mascot Illustration" class="bento-art" data-fallback="buddy-blue" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Dedicated Portals -->
+    <section class="container section-block" style="padding-top: 0;">
+      <div class="section-head">
+        <span class="eyebrow-tag tag-blue">THREE DEDICATED PORTALS</span>
+        <h2>Everything in one calm workspace</h2>
+        <p>Switch seamlessly between student tracking, admin settings, and parent summaries.</p>
+      </div>
+
+      <div class="portal-grid">
+        <a href="student.html" class="portal-card">
+          <span class="eyebrow-tag tag-blue">01 · STUDENT PORTAL</span>
+          <h3>Smart Split & Daily Ledger</h3>
+          <p>Generate a 100% category split via <code>/api/budget</code>, log expenses in exact cents, and sweep spare ringgit change into your savings jar.</p>
+          <span class="portal-cta">Launch Student Portal →</span>
+        </a>
+
+        <a href="admin.html" class="portal-card">
+          <span class="eyebrow-tag tag-gold">02 · ADMIN CONTROLS</span>
+          <h3>Users, Splits & Live Rates</h3>
+          <p>Manage registered accounts, customize default split templates, refresh live MYR exchange rates, and monitor aggregate totals.</p>
+          <span class="portal-cta">Open Admin Controls →</span>
+        </a>
+
+        <a href="sponsor.html" class="portal-card">
+          <span class="eyebrow-tag tag-lavender">03 · SPONSOR AUDIT</span>
+          <h3>Parent & Sponsor Report</h3>
+          <p>Read-only breakdown separating verified academic expenses from personal spending, ready to export as a <code>.txt</code> receipt.</p>
+          <span class="portal-cta">View Sponsor Audit →</span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>CampusSaver · Java 17 Backend + Plain HTML/CSS/JS Frontend</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

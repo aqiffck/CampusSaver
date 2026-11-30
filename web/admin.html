@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Controls — CampusSaver</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav-shell">
+    <div class="container nav-bar">
+      <a href="index.html" class="brand">
+        <img src="assets/logo-50-30-20.png" alt="50/30/20 Logo" class="brand-logo" data-fallback="logo" />
+        <span>CampusSaver</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main Navigation">
+        <a href="index.html" class="nav-link">Home</a>
+        <a href="student.html" class="nav-link">Student</a>
+        <a href="admin.html" class="nav-link active">Admin</a>
+        <a href="sponsor.html" class="nav-link">Sponsor</a>
+      </nav>
+
+      <div class="nav-right">
+        <span id="serverStatus" class="status-chip status-checking">Checking...</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="container page-header">
+    <span class="eyebrow-tag tag-gold">ADMIN CONTROLS</span>
+    <h1>Users, Split Templates & Live Rates</h1>
+    <p>Manage registered accounts, default budget percentages, live MYR exchange rates, and aggregate totals.</p>
+  </section>
+
+  <main class="container workspace">
+    <div class="cards-grid">
+      <!-- 01: User Management -->
+      <article class="pop-card">
+        <div class="card-top">
+          <div>
+            <span class="eyebrow-tag tag-blue">USERS</span>
+            <h2>Manage Accounts</h2>
+          </div>
+          <span class="code-chip">Student / Admin / Sponsor</span>
+        </div>
+        <form id="userForm" class="inline-form">
+          <input type="text" id="newUserNameInput" placeholder="Full Name" required />
+          <select id="newUserRoleSelect" style="max-width: 130px;">
+            <option value="STUDENT">Student</option>
+            <option value="ADMIN">Admin</option>
+            <option value="SPONSOR">Sponsor</option>
+          </select>
+          <button type="submit" class="btn-dark" style="white-space: nowrap;">Add</button>
+        </form>
+        <table class="nice-table">
+          <thead>
+            <tr><th>ID</th><th>Name</th><th>Role</th><th></th></tr>
+          </thead>
+          <tbody id="adminUsersBody"></tbody>
+        </table>
+      </article>
+
+      <!-- 02: Split Template Editor -->
+      <article class="pop-card">
+        <div class="card-top">
+          <div>
+            <span class="eyebrow-tag tag-lavender">TEMPLATES</span>
+            <h2>Edit Default Split (%)</h2>
+          </div>
+          <span class="code-chip">Must Sum to 100%</span>
+        </div>
+        <form id="templateForm" class="stack-form" style="margin-top: 0.75rem;">
+          <label>
+            <span>Living Profile</span>
+            <select id="tplLivingSelect">
+              <option value="hostel">Hostel (On-Campus)</option>
+              <option value="commuter">Commuter</option>
+            </select>
+          </label>
+          <div class="grid-2">
+            <label><span>Food %</span><input type="number" id="tplFood" min="0" max="100" required /></label>
+            <label><span>Transport %</span><input type="number" id="tplTransport" min="0" max="100" required /></label>
+            <label><span>Academic %</span><input type="number" id="tplAcademic" min="0" max="100" required /></label>
+            <label><span>Savings %</span><input type="number" id="tplSavings" min="0" max="100" required /></label>
+            <label><span>Other %</span><input type="number" id="tplOther" min="0" max="100" required /></label>
+          </div>
+          <p id="tplMsg" class="warn-toast hidden"></p>
+          <button type="submit" class="btn-dark">Save Split Template</button>
+        </form>
+      </article>
+
+      <!-- 03: Live Currency Rates (/api/rates/refresh) -->
+      <article class="pop-card">
+        <div class="card-top">
+          <div>
+            <span class="eyebrow-tag tag-gold">FX RATES</span>
+            <h2>Exchange Rates (1 MYR =)</h2>
+          </div>
+          <span class="code-chip">/api/rates/refresh</span>
+        </div>
+        <p class="card-sub">Fetch live exchange rates from the server or fall back to saved rates offline.</p>
+
+        <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem;">
+          <button type="button" id="refreshRatesBtn" class="btn-dark" style="white-space: nowrap;">Refresh Live Rates</button>
+        </div>
+
+        <div id="ratesLoading" class="loading-box hidden">
+          <span class="bounce-dots"><i></i><i></i><i></i></span>
+          <span>Fetching live rates (up to 8s)...</span>
+        </div>
+        <p id="ratesStatusMsg" class="warn-toast hidden"></p>
+
+        <table class="nice-table">
+          <thead>
+            <tr><th>Currency</th><th class="right">Rate (1 MYR =)</th></tr>
+          </thead>
+          <tbody id="adminRatesBody"></tbody>
+        </table>
+
+        <!-- Quick API Converter Test -->
+        <form id="convertForm" class="inline-form" style="margin-top: 1rem;">
+          <input type="number" id="convAmountInput" min="0.01" step="0.01" value="100.00" required />
+          <select id="convFromSelect" style="max-width: 95px;"><option value="MYR">MYR</option></select>
+          <select id="convToSelect" style="max-width: 95px;"><option value="USD">USD</option></select>
+          <button type="submit" class="btn-outline" style="white-space: nowrap;">Convert</button>
+        </form>
+        <p id="convertResultText" style="margin: 0.55rem 0 0; font-size: 0.88rem; font-weight: 700;"></p>
+      </article>
+
+      <!-- 04: Aggregate System Telemetry -->
+      <article class="pop-card card-charcoal">
+        <span class="eyebrow-tag tag-green">SYSTEM TELEMETRY</span>
+        <h2>Aggregate Totals</h2>
+        <p class="muted-dark">Privacy guardrail active: individual student line items are never exposed here.</p>
+        <div class="admin-grid">
+          <div class="admin-stat">
+            <span>Registered Accounts</span>
+            <strong id="adminTotalUsers">1</strong>
+          </div>
+          <div class="admin-stat">
+            <span>Logged Transactions</span>
+            <strong id="adminTotalTx">0</strong>
+          </div>
+          <div class="admin-stat">
+            <span>Aggregate Spend</span>
+            <strong id="adminTotalSpend">MYR 0.00</strong>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

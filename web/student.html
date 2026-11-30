@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Workspace — CampusSaver</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav-shell">
+    <div class="container nav-bar">
+      <a href="index.html" class="brand">
+        <img src="assets/logo-50-30-20.png" alt="50/30/20 Logo" class="brand-logo" data-fallback="logo" />
+        <span>CampusSaver</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main Navigation">
+        <a href="index.html" class="nav-link">Home</a>
+        <a href="student.html" class="nav-link active">Student</a>
+        <a href="admin.html" class="nav-link">Admin</a>
+        <a href="sponsor.html" class="nav-link">Sponsor</a>
+      </nav>
+
+      <div class="nav-right">
+        <select id="currencySelect" class="chip-select" aria-label="Currency">
+          <option value="MYR" selected>MYR</option>
+        </select>
+        <span id="serverStatus" class="status-chip status-checking">Checking...</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="container page-header">
+    <span class="eyebrow-tag tag-blue">STUDENT WORKSPACE</span>
+    <h1>Monthly Budget & Expense Ledger</h1>
+    <p>Plan your allocation split, log daily expenses in exact cents, and watch your runway.</p>
+  </section>
+
+  <main class="container workspace">
+    <div class="kpi-row">
+      <div class="kpi-card tint-blue">
+        <span class="kpi-tag">Monthly Budget</span>
+        <strong id="statBudget" class="kpi-num">MYR 1,000.00</strong>
+      </div>
+      <div class="kpi-card tint-coral">
+        <span class="kpi-tag">Total Spent</span>
+        <strong id="statSpent" class="kpi-num">MYR 0.00</strong>
+      </div>
+      <div class="kpi-card tint-green">
+        <span class="kpi-tag">Remaining</span>
+        <strong id="statRemaining" class="kpi-num">MYR 1,000.00</strong>
+      </div>
+      <div class="kpi-card tint-gold">
+        <span class="kpi-tag">Runway Left</span>
+        <strong id="statRunway" class="kpi-num">plenty</strong>
+      </div>
+    </div>
+
+    <!-- Runway Status Bar -->
+    <div id="runwayBox" class="status-banner">
+      <div class="banner-left">
+        <span id="runwayBadge" class="mini-pill pill-green">Pace Healthy</span>
+        <span id="runwayMessage">Your runway is plenty. Keep logging daily expenses to stay on track!</span>
+      </div>
+      <img id="runwayMascotImg" src="assets/mascot-budget.png" alt="Runway Status Mascot" class="banner-mascot" data-fallback="buddy-green" />
+    </div>
+
+    <!-- Survival Plan Panel (Shown ONLY when /api/survival returns lowRunway: true) -->
+    <article id="survivalPanel" class="pop-card hidden" style="margin-bottom: 1.35rem; border-color: var(--coral); background: var(--coral-soft);">
+      <div class="card-top">
+        <div>
+          <span class="eyebrow-tag tag-coral">LOW RUNWAY SURVIVAL PLAN</span>
+          <h2>Emergency Action Plan (<span id="survivalDaysText">0</span> days left)</h2>
+        </div>
+        <span class="code-chip">GET /api/survival</span>
+      </div>
+      <p id="survivalPlanText" style="margin: 0.65rem 0 0; white-space: pre-line; font-size: 0.92rem;"></p>
+    </article>
+
+    <div class="cards-grid">
+      <!-- 01: Smart Budget Split -->
+      <article class="pop-card">
+        <div class="card-top">
+          <div>
+            <span class="eyebrow-tag tag-blue">01 · SMART SPLIT</span>
+            <h2>Budget Allocation</h2>
+          </div>
+          <span class="code-chip">GET /api/budget</span>
+        </div>
+        <p class="card-sub">Generates a 100% category breakdown tailored to hostel or commuter life.</p>
+
+        <form id="budgetForm" class="stack-form">
+          <div class="grid-2">
+            <label>
+              <span>Your Name</span>
+              <input type="text" id="studentNameInput" value="Marsya" required />
+            </label>
+            <label>
+              <span>Living Setup</span>
+              <select id="livingTypeSelect">
+                <option value="hostel" selected>Hostel (On-Campus)</option>
+                <option value="commuter">Commuter</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label>
+              <span>Monthly Allowance (RM)</span>
+              <input type="number" id="budgetAmountInput" min="1" step="0.01" value="1000.00" required />
+            </label>
+            <label class="checkbox-pill">
+              <input type="checkbox" id="scholarshipCheck" />
+              <span>Scholarship / PTPTN</span>
+            </label>
+          </div>
+
+          <button type="submit" class="btn-dark">Generate Budget Split</button>
+        </form>
+
+        <div id="budgetLoading" class="loading-box hidden">
+          <span class="bounce-dots"><i></i><i></i><i></i></span>
+          <span>Loading...</span>
+        </div>
+        <p id="budgetError" class="warn-toast hidden"></p>
+
+        <div id="budgetResultWrap" class="result-section hidden">
+          <div id="cylinderChart" class="cylinder-stage"></div>
+          <div id="budgetBars" class="chip-legend"></div>
+
+          <table class="nice-table">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Share</th>
+                <th class="right">Amount</th>
+              </tr>
+            </thead>
+            <tbody id="budgetTableBody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- 02: Expense Logger & Round-Up Jar -->
+      <article class="pop-card">
+        <div class="card-top">
+          <div>
+            <span class="eyebrow-tag tag-coral">02 · DAILY LEDGER</span>
+            <h2>Log Expense & Round-Up</h2>
+          </div>
+          <span class="code-chip">Integer Cents</span>
+        </div>
+        <p class="card-sub">Add spending in RM and sweep spare ringgit change straight into your savings jar.</p>
+
+        <form id="expenseForm" class="stack-form">
+          <div class="grid-2">
+            <label>
+              <span>What did you buy?</span>
+              <input type="text" id="txDescInput" placeholder="e.g., Ayam Gepuk & Iced Milo" required />
+            </label>
+            <label>
+              <span>Category</span>
+              <select id="txCategorySelect">
+                <option value="Food">Food</option>
+                <option value="Transport">Transport</option>
+                <option value="Academic">Academic</option>
+                <option value="Savings">Savings</option>
+                <option value="Other">Other</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label>
+              <span>Amount (RM)</span>
+              <input type="number" id="txAmountInput" min="0.01" step="0.01" placeholder="8.40" required />
+            </label>
+            <label class="checkbox-pill">
+              <input type="checkbox" id="txAcademicCheck" />
+              <span>Verified Academic</span>
+            </label>
+          </div>
+
+          <button type="submit" class="btn-coral">Add Expense +</button>
+        </form>
+
+        <div id="roundUpBanner" class="roundup-toast hidden">
+          <span id="roundUpText"></span>
+          <button type="button" id="applyRoundUpBtn" class="btn-mini-gold">Save Change</button>
+        </div>
+
+        <div class="jar-box">
+          <img src="assets/mascot-jar.png" alt="Savings Jar Mascot" class="jar-art" data-fallback="buddy-green" />
+          <div class="jar-content">
+            <div class="jar-top">
+              <span>Semester Book & Emergency Jar</span>
+              <strong id="goalSavedText">MYR 0.00 / MYR 300.00</strong>
+            </div>
+            <div class="jar-track">
+              <div id="goalProgressBar" class="jar-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top: 1rem;">
+          <input type="text" id="txSearchInput" placeholder="Search by ID, item, or category..." aria-label="Search transactions" />
+        </div>
+
+        <table class="nice-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Item</th>
+              <th>Tag</th>
+              <th class="right">Amount</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="txTableBody"></tbody>
+        </table>
+      </article>
+
+      <!-- 03: Month-End Spending Predictor & AI Tip (/api/tips) -->
+      <article class="pop-card">
+        <div class="card-top">
+          <div>
+            <span class="eyebrow-tag tag-lavender">03 · SPENDING PREDICTOR</span>
+            <h2>Month-End Projection & Tip</h2>
+          </div>
+          <span class="code-chip">GET /api/tips</span>
+        </div>
+        <p class="card-sub">
+          Scales your spending from day <strong id="predDayNum">1</strong> of the month to a 30-day projection.
+        </p>
+
+        <div class="kpi-row" style="margin-bottom: 0.75rem;">
+          <div class="kpi-card tint-blue">
+            <span class="kpi-tag">Projected Month-End</span>
+            <strong id="statProjected" class="kpi-num">MYR 0.00</strong>
+          </div>
+          <div class="kpi-card tint-gold">
+            <span class="kpi-tag">Pace Status</span>
+            <strong id="statPaceStatus" class="kpi-num">On Track</strong>
+          </div>
+        </div>
+
+        <div id="overspendAlert" class="warn-toast hidden">
+          <strong>Overspending Alert:</strong> Projected month-end spending exceeds your monthly budget!
+        </div>
+
+        <div id="aiTipBox" class="jar-box" style="background: var(--lavender-soft); margin-top: 0.85rem;">
+          <div class="jar-content">
+            <div class="jar-top">
+              <span><strong>Coach Tip</strong></span>
+            </div>
+            <p id="aiTipText" style="margin: 0; font-size: 0.88rem; white-space: pre-line;">Loading tip...</p>
+          </div>
+        </div>
+        <p id="tipsError" class="warn-toast hidden"></p>
+      </article>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
