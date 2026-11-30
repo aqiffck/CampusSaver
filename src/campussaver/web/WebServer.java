@@ -6,6 +6,7 @@ import campussaver.model.StudentUser;
 import campussaver.model.Transaction;
 import campussaver.service.AIService;
 import campussaver.service.BudgetService;
+import campussaver.service.CurrencyService;
 import campussaver.service.PredictorService;
 import campussaver.service.SponsorReportService;
 import com.sun.net.httpserver.HttpExchange;
@@ -23,9 +24,11 @@ public class WebServer {
     private static final int PORT = 8080;
     private static final String WEB_DIR = "web";
     private HttpServer server;
+    private final CurrencyService currency = new CurrencyService();
 
     public void start() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", PORT), 0);
+        currency.loadRates();
         server.createContext("/api/ping", ex -> {
             try {
                 send(ex, 200, "application/json; charset=utf-8", "{\"status\":\"ok\"}");
@@ -37,9 +40,66 @@ public class WebServer {
         server.createContext("/api/tips", this::handleTips);
         server.createContext("/api/survival", this::handleSurvival);
         server.createContext("/api/sponsor-report", this::handleSponsorReport);
-        // more endpoints go here: /api/rates/refresh
+        server.createContext("/api/rates/refresh", this::handleRates);
         server.createContext("/", this::serveStatic);
         server.start();
+    }
+    
+    private void handleRates(HttpExchange ex) throws IOException {
+        try {
+            String q = ex.getRequestURI().getRawQuery();
+            String[] codes = currency.getCodes();
+            String amountText = param(q, "amount", "");
+            long amount = 0;
+            String from = param(q, "from", "MYR").toUpperCase();
+            String to = param(q, "to", "USD").toUpperCase();
+            boolean convert = !amountText.isEmpty();
+            if (convert) {
+                amount = num(q, "amount", "0");
+                if (amount < 0 || !hasCode(codes, from) || !hasCode(codes, to)) {
+                    send(ex, 400, "application/json; charset=utf-8",
+                            "{\"error\":\"amount must be cents >= 0; from and to must be known currency codes\"}");
+                    return;
+                }
+            }
+            boolean refreshed = false;
+            if (!"false".equalsIgnoreCase(param(q, "refresh", "true"))) {
+                refreshed = currency.refreshLiveRates();
+            }
+            StringBuilder sb = new StringBuilder("{\"refreshed\":" + refreshed
+                    + ",\"message\":\"" + esc(currency.getLastRefreshMessage()) + "\",\"rates\":[");
+            codes = currency.getCodes();
+            for (int i = 0; i < codes.length; i++) {
+                if (i > 0) sb.append(",");
+                sb.append("{\"code\":\"").append(esc(codes[i])).append("\",\"rate\":")
+                  .append(rateText(currency.convert(10000, "MYR", codes[i]))).append("}");
+            }
+            sb.append("]");
+            if (convert) {
+                sb.append(",\"converted\":{\"from\":\"").append(esc(from))
+                  .append("\",\"to\":\"").append(esc(to))
+                  .append("\",\"amountCents\":").append(amount)
+                  .append(",\"resultCents\":").append(currency.convert(amount, from, to)).append("}");
+            }
+            sb.append("}");
+            send(ex, 200, "application/json; charset=utf-8", sb.toString());
+        } catch (Exception e) {
+            send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
+        }
+    }
+
+    private static boolean hasCode(String[] codes, String code) {
+        for (int i = 0; i < codes.length; i++) {
+            if (codes[i].equalsIgnoreCase(code)) return true;
+        }
+        return false;
+    }
+
+    /** 2100 -> "0.2100" (rates are stored x10000). */
+    private static String rateText(long r) {
+        String frac = String.valueOf(r % 10000);
+        while (frac.length() < 4) frac = "0" + frac;
+        return (r / 10000) + "." + frac;
     }
     private void handleSurvival(HttpExchange ex) throws IOException {
         try {
