@@ -62,7 +62,7 @@ public class AIService {
         } else {
             advice.append("Recommendation: good job prioritising academic necessities.\n");
         }
-                if (runway < PredictorService.LOW_RUNWAY_DAYS) {
+        if (runway < PredictorService.LOW_RUNWAY_DAYS) {
             advice.append("Warning: low runway. Your budget may run out in under 14 days.");
         } else {
             advice.append("Status: your spending pace is within safe limits for this month.");
@@ -70,7 +70,7 @@ public class AIService {
         return advice.toString();
     }
 
-        /** Prompt only. Java validates the reply, so a bad answer falls back to the template. */
+    /** Prompt only. Java validates the reply, so a bad answer falls back to the template. */
     public static String budgetSplitPrompt(String livingType, boolean hasScholarship, long budgetCents) {
         return "You are a budgeting assistant for a Malaysian university student. "
              + "Living type: " + livingType + ". Scholarship: " + (hasScholarship ? "yes" : "no")
@@ -80,7 +80,20 @@ public class AIService {
              + "No other text.";
     }
 
-        // ---------- F2: spending tips ----------
+    /** True if the AI reply looks usable: length in range and enough non-blank lines. */
+    private static boolean validReply(String reply, int minLen, int maxLen, int minLines) {
+        if (reply == null) return false;
+        String t = reply.trim();
+        if (t.length() < minLen || t.length() > maxLen) return false;
+        String[] parts = t.split("\n");
+        int lines = 0;
+        for (int i = 0; i < parts.length; i++) {
+            if (!parts[i].trim().isEmpty()) lines++;
+        }
+        return lines >= minLines;
+    }
+
+    // ---------- F2: spending tips ----------
     public static String tipsPrompt(long budgetCents, long spentCents, long projectedCents, int runwayDays) {
         return "You are a friendly budgeting coach for a Malaysian university student. "
              + "Monthly budget: " + Money.format(budgetCents) + ". Spent so far: " + Money.format(spentCents)
@@ -92,10 +105,12 @@ public class AIService {
 
     public static String tips(long budgetCents, long spentCents, long projectedCents, int runwayDays) {
         try {
-            return AIHelper.ask(tipsPrompt(budgetCents, spentCents, projectedCents, runwayDays));
+            String reply = AIHelper.ask(tipsPrompt(budgetCents, spentCents, projectedCents, runwayDays));
+            if (validReply(reply, 40, 700, 3)) return reply.trim();
         } catch (AIServiceException e) {
-            return fallbackTips(projectedCents > budgetCents);
+            // fall through to the template below
         }
+        return fallbackTips(projectedCents > budgetCents);
     }
 
     public static String fallbackTips(boolean overspending) {
@@ -123,6 +138,7 @@ public class AIService {
         String reply;
         try {
             reply = AIHelper.ask(survivalPlanPrompt(remainingCents, runwayDays, livingType));
+            if (!validReply(reply, 120, 3000, 3)) reply = fallbackSurvivalPlan();
         } catch (AIServiceException e) {
             reply = fallbackSurvivalPlan();
         }
@@ -148,10 +164,14 @@ public class AIService {
 
     public static String sponsorWording(String studentName, long totalCents, long academicCents, int academicPercent) {
         try {
-            return AIHelper.ask(sponsorWordingPrompt(studentName, totalCents, academicCents, academicPercent));
+            String reply = AIHelper.ask(sponsorWordingPrompt(studentName, totalCents, academicCents, academicPercent));
+            if (validReply(reply, 40, 700, 1) && reply.contains(String.valueOf(academicPercent))) {
+                return reply.trim();
+            }
         } catch (AIServiceException e) {
-            return fallbackSponsorWording(studentName, totalCents, academicCents, academicPercent);
+            // fall through to the template below
         }
+        return fallbackSponsorWording(studentName, totalCents, academicCents, academicPercent);
     }
 
     public static String fallbackSponsorWording(String studentName, long totalCents, long academicCents, int academicPercent) {
