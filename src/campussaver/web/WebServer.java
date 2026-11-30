@@ -32,9 +32,39 @@ public class WebServer {
         });
         server.createContext("/api/budget", this::handleBudget);
         server.createContext("/api/tips", this::handleTips);
-        // more endpoints go here: /api/survival, ...
+        server.createContext("/api/survival", this::handleSurvival);
+        // more endpoints go here: /api/sponsor-report, /api/rates/refresh
         server.createContext("/", this::serveStatic);
         server.start();
+    }
+    private void handleSurvival(HttpExchange ex) throws IOException {
+        try {
+            String q = ex.getRequestURI().getRawQuery();
+            String living = StudentUser.COMMUTER.equalsIgnoreCase(param(q, "living", ""))
+                    ? StudentUser.COMMUTER : StudentUser.HOSTEL;
+            long budget = num(q, "budget", "100000");
+            long spent = num(q, "spent", "0");
+            long day = num(q, "day", "1");
+            if (budget <= 0 || spent < 0 || day < 1 || day > 31) {
+                send(ex, 400, "application/json; charset=utf-8",
+                        "{\"error\":\"budget and spent must be cents (budget > 0), day must be 1-31\"}");
+                return;
+            }
+            StudentUser u = new StudentUser("TEMP", param(q, "name", "Student"),
+                    param(q, "currency", "MYR"), living, false, budget);
+            PredictorService p = new PredictorService();
+            int d = (int) day;
+            int runway = p.remainingRunwayDays(u, spent, d);
+            boolean low = p.isLowRunway(u, spent, d);
+            long remaining = Math.max(0, budget - spent);
+            String plan = low ? AIService.survivalPlan(remaining, runway, living) : "";
+            send(ex, 200, "application/json; charset=utf-8",
+                    "{\"lowRunway\":" + low + ",\"runwayDays\":" + runway
+                    + ",\"remainingCents\":" + remaining
+                    + ",\"plan\":\"" + esc(plan) + "\"}");
+        } catch (Exception e) {
+            send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
+        }
     }
 
     private void handleTips(HttpExchange ex) throws IOException {
