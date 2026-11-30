@@ -79,6 +79,15 @@ public class UserService {
         if (text == null) return "";
         return text.replace("|", "/").replace("\n", " ").replace("\r", " ").trim();
     }
+        /** Adds a user loaded from file. Skips null and duplicate IDs. Returns true if added. */
+    public boolean addLoadedUser(User u) {
+        if (u == null || u.getUserId() == null || u.getUserId().trim().isEmpty()) return false;
+        if (findUserById(u.getUserId()) != null) return false;
+        ensureCapacity();
+        users[userCount++] = u;
+        syncIdSequences();
+        return true;
+    }
     
     public User[] getUsers() {
         return users;
