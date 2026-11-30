@@ -4,7 +4,7 @@ const STORAGE_KEY = "campussaver_state_v1";
 const PALETTE = ["#56a8e8", "#34a853", "#f4b400", "#f26b3a", "#8b7be8", "#38bdf8"];
 
 const defaultState = {
-  studentName: "Marsya",
+  studentName: "John",
   livingType: "hostel",
   hasScholarship: false,
   budgetCents: 100000, // RM 1,000.00
@@ -15,7 +15,7 @@ const defaultState = {
     SGD: 2900
   },
   users: [
-    { id: "U1", name: "Marsya", role: "STUDENT" }
+    { id: "U1", name: "John", role: "STUDENT" }
   ],
   templates: {
     hostel: { Food: 40, Transport: 10, Academic: 20, Savings: 15, Other: 15 },
@@ -705,7 +705,7 @@ async function updateSummaryCards() {
 
 async function fetchTipsAndSurvival(totalSpent, daysPassed, fallbackRunway) {
   const cur = state.displayCurrency;
-  const name = encodeURIComponent(state.studentName || "Marsya");
+  const name = encodeURIComponent(state.studentName || "John");
   const living = encodeURIComponent(state.livingType || "hostel");
   const tipsErr = document.getElementById("tipsError");
   const tipEl = document.getElementById("aiTipText");
@@ -1081,7 +1081,7 @@ async function setupSponsorPage() {
 async function loadSponsorReport(academicCents, personalCents) {
   const box = document.getElementById("sponsorReportBox");
   const errEl = document.getElementById("sponsorError");
-  const name = encodeURIComponent(state.studentName || "Marsya");
+  const name = encodeURIComponent(state.studentName || "John");
   const url = `/api/sponsor-report?name=${name}&budget=${state.budgetCents}&academic=${academicCents}&personal=${personalCents}`;
 
   try {
