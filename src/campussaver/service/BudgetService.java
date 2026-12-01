@@ -9,6 +9,34 @@ import java.io.IOException;
 
 /** Builds a budget split. AI suggests percents; Java validates. Any failure -> template. */
 public class BudgetService {
+    private static final int MAX_PLANS = 200;
+    private static String[] planUserIds = new String[MAX_PLANS];
+    private static BudgetPlan[] plans = new BudgetPlan[MAX_PLANS];
+    private static int planCount = 0;
+
+    public static boolean savePlan(String userId, BudgetPlan p) {
+        if (userId == null || p == null) return false;
+        for (int i = 0; i < planCount; i++) {
+            if (planUserIds[i].equals(userId)) { plans[i] = p; return true; }
+        }
+        if (planCount >= MAX_PLANS) return false;
+        planUserIds[planCount] = userId;
+        plans[planCount] = p;
+        planCount++;
+        return true;
+    }
+
+    public static BudgetPlan getPlan(String userId) {
+        for (int i = 0; i < planCount; i++) {
+            if (planUserIds[i].equals(userId)) return plans[i];
+        }
+        return null;
+    }
+
+    public static int getPlanCount() { return planCount; }
+    public static String[] getPlanUserIds() { return planUserIds; }
+    public static BudgetPlan[] getPlans() { return plans; }
+    public static void setPlanCount(int n) { planCount = n; }
     private static final String TEMPLATE_FILE = "data/templates.txt";
 
     public static BudgetPlan buildFromAI(StudentUser u) {
