@@ -10,8 +10,11 @@ import campussaver.model.User;
 import campussaver.service.AIService;
 import campussaver.service.BudgetService;
 import campussaver.service.CurrencyService;
+import campussaver.service.DataStore;
 import campussaver.service.PredictorService;
 import campussaver.service.SponsorReportService;
+import campussaver.service.TransactionService;
+import campussaver.service.UserService;
 import campussaver.util.InputHelper;
 import campussaver.util.Money;
 import java.io.File;
@@ -43,7 +46,18 @@ public class CampusSaverApp {
 
         // Part 3 & 4: Initialize services and load saved data
         currencyService.loadRates();
-        // TODO (when FileService is merged): load users, transactions, goals, budgets,
+        UserService userService = new UserService();
+        TransactionService transactionService = new TransactionService();
+        new DataStore().loadAll(userService, transactionService);
+
+        User[] loadedUsers = userService.getUsers();
+        for (int i = 0; i < userService.getUserCount() && userCount < MAX_USERS; i++) {
+            users[userCount++] = loadedUsers[i];
+        }
+        Transaction[] loadedTx = transactionService.getTransactions();
+        for (int i = 0; i < transactionService.getTransactionCount() && txCount < MAX_TRANSACTIONS; i++) {
+            transactions[txCount++] = loadedTx[i];
+        }
         // templates and set counts
 
         System.out.println("==========================================");
@@ -305,6 +319,7 @@ public class CampusSaverApp {
     private static void setupBudget(StudentUser student) {
         System.out.println("\nGenerating recommended budget split...");
         BudgetPlan plan = BudgetService.buildFromAI(student);
+        BudgetService.savePlan(student.getUserId(), plan);
         long totalBudget = student.getMonthlyBudgetCents();
         System.out.println("--- Recommended Budget Plan (" + Money.format(totalBudget) + ") ---");
         for (int i = 0; i < plan.getCount(); i++) {
@@ -501,6 +516,14 @@ public class CampusSaverApp {
     }
 
     private static void saveAll() {
-        // TODO (when FileService is merged): save users, transactions, goals, budgets
+        UserService uSvc = new UserService();
+        for (int i = 0; i < userCount; i++) {
+            uSvc.addLoadedUser(users[i]);
+        }
+        TransactionService tSvc = new TransactionService();
+        for (int i = 0; i < txCount; i++) {
+            tSvc.addLoadedTransaction(transactions[i]);
+        }
+        new DataStore().saveAll(uSvc, tSvc);
     }
 }

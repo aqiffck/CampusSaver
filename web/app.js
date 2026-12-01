@@ -4,6 +4,7 @@ const STORAGE_KEY = "campussaver_state_v1";
 const PALETTE = ["#56a8e8", "#34a853", "#f4b400", "#f26b3a", "#8b7be8", "#38bdf8"];
 
 const defaultState = {
+  userId: null,
   studentName: "John",
   livingType: "hostel",
   hasScholarship: false,
@@ -242,14 +243,43 @@ function projectedMonthEndCents(spentCents, daysPassed) {
   return Math.floor((spentCents * 30) / daysPassed);
 }
 
+function todayIsoDate() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 function escapeHtml(str) {
   return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
+    .replace(/&/g, "&")
+    .replace(/</g, "<")
+    .replace(/>/g, ">")
     .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+    .replace(/'/g, "'");
 }
+
+// ==================== API REGISTRATION & SYNC HELPERS ====================
+
+async function registerUserOnServer(forceNew = false) {
+  if (state.userId && !forceNew) return state.userId;
+
+  const name = encodeURIComponent((state.studentName || "Student").trim() || "Student");
+  const living = encodeURIComponent(state.livingType === "commuter" ? "commuter" : "hostel");
+  const scholarship = Boolean(state.hasScholarship);
+  const budget = state.budgetCents > 0 ? state.budgetCents : 100000;
+
+  const url = `/api/register?name=${name}&living=${living}&scholarship=${scholarship}&budget=${budget}`;
+  const res = await fetch(url);
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || `Registration failed (HTTP ${res.status})`);
+  }
+  if (data.userId) {
+    state.userId = data.userId;
+    saveState();
+  }
+  return state.userId;
+}
+
+// ==================== SEAMLESS PJAX NAVIGATION ====================
 
 function ensurePjaxContainer() {
   let container = document.getElementById("pjax-container");
@@ -447,6 +477,8 @@ async function loadSavedRatesFromServer() {
   }
 }
 
+// ==================== STUDENT PAGE ====================
+
 async function setupStudentPage() {
   const budgetForm = document.getElementById("budgetForm");
   if (!budgetForm) return;
@@ -484,6 +516,13 @@ async function setupStudentPage() {
       return;
     }
 
+    const profileChanged =
+      !state.userId ||
+      state.studentName !== name ||
+      state.livingType !== living ||
+      state.hasScholarship !== scholarship ||
+      state.budgetCents !== budgetCents;
+
     state.studentName = name;
     state.livingType = living;
     state.hasScholarship = scholarship;
@@ -495,10 +534,18 @@ async function setupStudentPage() {
     resultWrap.classList.add("hidden");
     loadingEl.classList.remove("hidden");
 
-    const url = `/api/budget?living=${encodeURIComponent(living)}&budget=${budgetCents}&name=${encodeURIComponent(name)}&scholarship=${scholarship}`;
-
     try {
-      const response = await fetch(url);
+      const uid = await registerUserOnServer(profileChanged);
+      const url = uid
+        ? `/api/budget?userId=${encodeURIComponent(uid)}&budget=${budgetCents}`
+        : `/api/budget?living=${encodeURIComponent(living)}&budget=${budgetCents}&name=${encodeURIComponent(name)}&scholarship=${scholarship}`;
+
+      let response = await fetch(url);
+      if (response.status === 404 && uid) {
+        const freshUid = await registerUserOnServer(true);
+        response = await fetch(`/api/budget?userId=${encodeURIComponent(freshUid)}&budget=${budgetCents}`);
+      }
+
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data.error || `HTTP ${response.status}`);
@@ -582,7 +629,7 @@ function setupExpenseForm() {
   const applyRoundUpBtn = document.getElementById("applyRoundUpBtn");
   const searchInput = document.getElementById("txSearchInput");
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const desc = document.getElementById("txDescInput").value.trim();
     const category = document.getElementById("txCategorySelect").value;
@@ -592,8 +639,26 @@ function setupExpenseForm() {
     if (!desc || cents <= 0) return;
 
     const id = "T" + (state.transactions.length + 1);
-    state.transactions.push({ id, desc, category, cents, isAcademic });
+    const date = todayIsoDate();
+    state.transactions.push({ id, desc, category, cents, isAcademic, date });
     saveState();
+
+    // Sync expense to backend WebServer API
+    try {
+      const uid = await registerUserOnServer(false);
+      if (uid) {
+        const buildExpenseUrl = (userId) =>
+          `/api/expense?userId=${encodeURIComponent(userId)}&amount=${cents}&desc=${encodeURIComponent(desc)}&category=${encodeURIComponent(category)}&academic=${isAcademic}&date=${encodeURIComponent(date)}`;
+
+        let res = await fetch(buildExpenseUrl(uid));
+        if (res.status === 404) {
+          const freshUid = await registerUserOnServer(true);
+          res = await fetch(buildExpenseUrl(freshUid));
+        }
+      }
+    } catch (err) {
+      // Offline fallback: keep local transaction saved
+    }
 
     const roundUp = roundUpToRinggit(cents);
     if (roundUp > 0) {
@@ -710,7 +775,7 @@ async function fetchTipsAndSurvival(totalSpent, daysPassed, fallbackRunway) {
   const tipsErr = document.getElementById("tipsError");
   const tipEl = document.getElementById("aiTipText");
 
-  if (totalSpent <= 0) {
+  if (totalSpent <= 0 && !state.userId) {
     if (tipEl) tipEl.textContent = "Log your first expense to unlock personalized AI spending tips and month-end pacing.";
     if (tipsErr) tipsErr.classList.add("hidden");
     const projEl = document.getElementById("statProjected");
@@ -734,7 +799,10 @@ async function fetchTipsAndSurvival(totalSpent, daysPassed, fallbackRunway) {
     return;
   }
 
-  const tipsUrl = `/api/tips?name=${name}&living=${living}&budget=${state.budgetCents}&spent=${totalSpent}&day=${daysPassed}¤cy=${encodeURIComponent(cur)}`;
+  const fallbackTipsUrl = `/api/tips?name=${name}&living=${living}&budget=${state.budgetCents}&spent=${totalSpent}&day=${daysPassed}¤cy=${encodeURIComponent(cur)}`;
+  const tipsUrl = state.userId
+    ? `/api/tips?userId=${encodeURIComponent(state.userId)}`
+    : fallbackTipsUrl;
 
   let runwayDays = fallbackRunway;
   let lowRunway = runwayDays < 14;
@@ -742,7 +810,12 @@ async function fetchTipsAndSurvival(totalSpent, daysPassed, fallbackRunway) {
   let overspending = state.budgetCents > 0 && projectedCents > state.budgetCents;
 
   try {
-    const res = await fetch(tipsUrl);
+    let res = await fetch(tipsUrl);
+    if (res.status === 404 && state.userId) {
+      state.userId = null;
+      saveState();
+      res = await fetch(fallbackTipsUrl);
+    }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Unable to fetch spending tip.");
 
@@ -794,7 +867,9 @@ async function fetchTipsAndSurvival(totalSpent, daysPassed, fallbackRunway) {
     }
 
     try {
-      const survUrl = `/api/survival?name=${name}&living=${living}&budget=${state.budgetCents}&spent=${totalSpent}&day=${daysPassed}`;
+      const survUrl = state.userId
+        ? `/api/survival?userId=${encodeURIComponent(state.userId)}`
+        : `/api/survival?name=${name}&living=${living}&budget=${state.budgetCents}&spent=${totalSpent}&day=${daysPassed}`;
       const sRes = await fetch(survUrl);
       const sData = await sRes.json();
       if (sRes.ok && sData.lowRunway && sData.plan) {
@@ -861,6 +936,8 @@ function setupCurrencySwitcher() {
     if (state.lastSplit) renderBudgetCategories(state.lastSplit, state.budgetCents);
   });
 }
+
+// ==================== ADMIN PAGE ====================
 
 async function setupAdminPage() {
   const tbody = document.getElementById("adminRatesBody");
@@ -1032,6 +1109,8 @@ function renderAdminView() {
   document.getElementById("adminTotalSpend").textContent = formatMoney(totalSpent, "MYR");
 }
 
+// ==================== SPONSOR PAGE ====================
+
 async function setupSponsorPage() {
   const box = document.getElementById("sponsorReportBox");
   if (!box) return;
@@ -1048,7 +1127,7 @@ async function setupSponsorPage() {
   acadInput.value = (academic / 100).toFixed(2);
   persInput.value = (personal / 100).toFixed(2);
 
-  await loadSponsorReport(academic, personal);
+  await loadSponsorReport(academic, personal, true);
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1061,7 +1140,7 @@ async function setupSponsorPage() {
       return;
     }
     errEl.classList.add("hidden");
-    await loadSponsorReport(ac, pe);
+    await loadSponsorReport(ac, pe, false);
   });
 
   downloadBtn.addEventListener("click", () => {
@@ -1078,16 +1157,31 @@ async function setupSponsorPage() {
   });
 }
 
-async function loadSponsorReport(academicCents, personalCents) {
+async function loadSponsorReport(academicCents, personalCents, useSavedUser = false) {
   const box = document.getElementById("sponsorReportBox");
   const errEl = document.getElementById("sponsorError");
   const name = encodeURIComponent(state.studentName || "John");
-  const url = `/api/sponsor-report?name=${name}&budget=${state.budgetCents}&academic=${academicCents}&personal=${personalCents}`;
+  const fallbackUrl = `/api/sponsor-report?name=${name}&budget=${state.budgetCents}&academic=${academicCents}&personal=${personalCents}`;
+  const url = (useSavedUser && state.userId)
+    ? `/api/sponsor-report?userId=${encodeURIComponent(state.userId)}`
+    : fallbackUrl;
 
   try {
-    const res = await fetch(url);
+    let res = await fetch(url);
+    if (res.status === 404 && useSavedUser && state.userId) {
+      state.userId = null;
+      saveState();
+      res = await fetch(fallbackUrl);
+    }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+    if (useSavedUser && typeof data.academicCents === "number" && typeof data.personalCents === "number") {
+      const acadInput = document.getElementById("spAcademicInput");
+      const persInput = document.getElementById("spPersonalInput");
+      if (acadInput) acadInput.value = (data.academicCents / 100).toFixed(2);
+      if (persInput) persInput.value = (data.personalCents / 100).toFixed(2);
+    }
 
     const rawReport = data.report || "";
     latestSponsorReportText = rawReport.replace(/(Summary:\r?\n[^\r\n]+)\r?\n\1/, "$1");
