@@ -830,6 +830,10 @@ async function fetchTipsAndSurvival(totalSpent, daysPassed, fallbackRunway) {
     if (runwayBox) runwayBox.className = "status-banner";
     if (runwayMsg) runwayMsg.textContent = "Runway is plenty (no spending recorded yet).";
     if (survivalPanel) survivalPanel.classList.add("hidden");
+    const runwayImg = document.getElementById("runwayMascotImg");
+    if (runwayImg) {
+      runwayImg.src = "assets/mascot-budget.png";
+    }
     return;
   }
 
@@ -925,6 +929,11 @@ async function fetchTipsAndSurvival(totalSpent, daysPassed, fallbackRunway) {
     runwayMsg.textContent = runwayDays >= 999
       ? "Runway is plenty (no spending recorded yet)."
       : `Your runway is ${formatRunway(runwayDays)}. Spending velocity is safe!`;
+    if (runwayImg) {
+      runwayImg.src = "assets/mascot-budget.png";
+      runwayImg.setAttribute("data-fallback", "buddy-blue");
+      setupAssetFallbacks();
+    }
     if (survivalPanel) survivalPanel.classList.add("hidden");
   }
 }
