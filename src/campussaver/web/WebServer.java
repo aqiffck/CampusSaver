@@ -1,14 +1,19 @@
 package campussaver.web;
 
+import campussaver.exception.LowRunwayException;
 import campussaver.model.BudgetPlan;
 import campussaver.model.ExpenseTransaction;
 import campussaver.model.StudentUser;
 import campussaver.model.Transaction;
+import campussaver.model.User;
 import campussaver.service.AIService;
 import campussaver.service.BudgetService;
 import campussaver.service.CurrencyService;
+import campussaver.service.DataStore;
 import campussaver.service.PredictorService;
 import campussaver.service.SponsorReportService;
+import campussaver.service.TransactionService;
+import campussaver.service.UserService;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.File;
@@ -25,10 +30,14 @@ public class WebServer {
     private static final String WEB_DIR = "web";
     private HttpServer server;
     private final CurrencyService currency = new CurrencyService();
+    private final UserService userService = new UserService();
+    private final TransactionService transactionService = new TransactionService();
+    private final DataStore dataStore = new DataStore();
 
     public void start() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", PORT), 0);
         currency.loadRates();
+        dataStore.loadAll(userService, transactionService);
         server.createContext("/api/ping", ex -> {
             try {
                 send(ex, 200, "application/json; charset=utf-8", "{\"status\":\"ok\"}");
@@ -37,6 +46,8 @@ public class WebServer {
             }
         });
         server.createContext("/api/budget", this::handleBudget);
+        server.createContext("/api/register", this::handleRegister);
+        server.createContext("/api/expense", this::handleExpense);
         server.createContext("/api/tips", this::handleTips);
         server.createContext("/api/survival", this::handleSurvival);
         server.createContext("/api/sponsor-report", this::handleSponsorReport);
@@ -101,20 +112,28 @@ public class WebServer {
         while (frac.length() < 4) frac = "0" + frac;
         return (r / 10000) + "." + frac;
     }
-    private void handleSurvival(HttpExchange ex) throws IOException {
+        private void handleSurvival(HttpExchange ex) throws IOException {
         try {
             String q = ex.getRequestURI().getRawQuery();
             String living = StudentUser.COMMUTER.equalsIgnoreCase(param(q, "living", ""))
                     ? StudentUser.COMMUTER : StudentUser.HOSTEL;
-            long budget = num(q, "budget", "100000");
-            long spent = num(q, "spent", "0");
-            long day = num(q, "day", "1");
+            String uid = param(q, "userId", "");
+            StudentUser real = findStudent(uid);
+            if (!uid.isEmpty() && real == null) {
+                send(ex, 404, "application/json; charset=utf-8", "{\"error\":\"user not found\"}");
+                return;
+            }
+            if (real != null) living = real.getLivingType();
+            long budget = real != null ? real.getMonthlyBudgetCents() : num(q, "budget", "100000");
+            long spent = real != null ? transactionService.getTotalExpenses(real.getUserId()) : num(q, "spent", "0");
+            long day = num(q, "day", real != null
+                    ? String.valueOf(java.time.LocalDate.now().getDayOfMonth()) : "1");
             if (budget <= 0 || spent < 0 || day < 1 || day > 31) {
                 send(ex, 400, "application/json; charset=utf-8",
                         "{\"error\":\"budget and spent must be cents (budget > 0), day must be 1-31\"}");
                 return;
             }
-            StudentUser u = new StudentUser("TEMP", param(q, "name", "Student"),
+            StudentUser u = real != null ? real : new StudentUser("TEMP", param(q, "name", "Student"),
                     param(q, "currency", "MYR"), living, false, budget);
             PredictorService p = new PredictorService();
             int d = (int) day;
@@ -130,42 +149,44 @@ public class WebServer {
             send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
         }
     }
-    private void handleSponsorReport(HttpExchange ex) throws IOException {
+        private void handleSponsorReport(HttpExchange ex) throws IOException {
         try {
             String q = ex.getRequestURI().getRawQuery();
-            long budget = num(q, "budget", "100000");
-            long academic = num(q, "academic", "0");
-            long personal = num(q, "personal", "0");
+            String uid = param(q, "userId", "");
+            StudentUser real = findStudent(uid);
+            if (!uid.isEmpty() && real == null) {
+                send(ex, 404, "application/json; charset=utf-8", "{\"error\":\"user not found\"}");
+                return;
+            }
+            long budget = real != null ? real.getMonthlyBudgetCents() : num(q, "budget", "100000");
+            long academic = real != null ? transactionService.getTotalAcademic(real.getUserId()) : num(q, "academic", "0");
+            long personal = real != null
+                    ? transactionService.getTotalExpenses(real.getUserId()) - academic
+                    : num(q, "personal", "0");
             if (budget <= 0 || academic < 0 || personal < 0) {
                 send(ex, 400, "application/json; charset=utf-8",
                         "{\"error\":\"budget must be > 0; academic and personal must be cents >= 0\"}");
                 return;
             }
-            StudentUser u = new StudentUser("TEMP", param(q, "name", "Student"),
+            StudentUser u = real != null ? real : new StudentUser("TEMP", param(q, "name", "Student"),
                     param(q, "currency", "MYR"), StudentUser.HOSTEL, false, budget);
             Transaction[] tx = new Transaction[2];
             int n = 0;
             if (academic > 0) {
-                tx[n++] = new ExpenseTransaction("T1", "TEMP", academic, "2026-11-30",
+                tx[n++] = new ExpenseTransaction("T1", u.getUserId(), academic, "2026-11-30",
                         "Academic spending", "Books", true);
             }
             if (personal > 0) {
-                tx[n++] = new ExpenseTransaction("T2", "TEMP", personal, "2026-11-30",
+                tx[n++] = new ExpenseTransaction("T2", u.getUserId(), personal, "2026-11-30",
                         "Personal spending", "Food", false);
             }
             String report = SponsorReportService.buildReport(u, tx, n);
             long total = academic + personal;
             int academicPercent = total == 0 ? 0 : (int) ((academic * 100 + total / 2) / total);
-            String[] lines = report.split("\n", -1);
-            StringBuilder rb = new StringBuilder();
-            for (int i = 0; i < lines.length; i++) {
-                if (i > 0) rb.append("\\n");
-                rb.append(esc(lines[i]));
-            }
             send(ex, 200, "application/json; charset=utf-8",
                     "{\"totalCents\":" + total + ",\"academicCents\":" + academic
                     + ",\"personalCents\":" + personal + ",\"academicPercent\":" + academicPercent
-                    + ",\"report\":\"" + rb + "\"}");
+                    + ",\"report\":\"" + escLines(report) + "\"}");
         } catch (Exception e) {
             send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
         }
@@ -176,15 +197,23 @@ public class WebServer {
             String q = ex.getRequestURI().getRawQuery();
             String living = StudentUser.COMMUTER.equalsIgnoreCase(param(q, "living", ""))
                     ? StudentUser.COMMUTER : StudentUser.HOSTEL;
-            long budget = num(q, "budget", "100000");
-            long spent = num(q, "spent", "0");
-            long day = num(q, "day", "1");
+            String uid = param(q, "userId", "");
+            StudentUser real = findStudent(uid);
+            if (!uid.isEmpty() && real == null) {
+                send(ex, 404, "application/json; charset=utf-8", "{\"error\":\"user not found\"}");
+                return;
+            }
+            if (real != null) living = real.getLivingType();
+            long budget = real != null ? real.getMonthlyBudgetCents() : num(q, "budget", "100000");
+            long spent = real != null ? transactionService.getTotalExpenses(real.getUserId()) : num(q, "spent", "0");
+            long day = num(q, "day", real != null
+                    ? String.valueOf(java.time.LocalDate.now().getDayOfMonth()) : "1");
             if (budget <= 0 || spent < 0 || day < 1 || day > 31) {
                 send(ex, 400, "application/json; charset=utf-8",
                         "{\"error\":\"budget and spent must be cents (budget > 0), day must be 1-31\"}");
                 return;
             }
-            StudentUser u = new StudentUser("TEMP", param(q, "name", "Student"),
+            StudentUser u = real != null ? real : new StudentUser("TEMP", param(q, "name", "Student"),
                     param(q, "currency", "MYR"), living, false, budget);
             PredictorService p = new PredictorService();
             int d = (int) day;
@@ -197,6 +226,64 @@ public class WebServer {
                     "{\"overspending\":" + over + ",\"projectedCents\":" + projected
                     + ",\"runwayDays\":" + runway + ",\"lowRunway\":" + low
                     + ",\"tip\":\"" + escLines(tip) + "\"}");
+        } catch (Exception e) {
+            send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
+        }
+    }
+
+    private void handleExpense(HttpExchange ex) throws IOException {
+        try {
+            String q = ex.getRequestURI().getRawQuery();
+            StudentUser u = findStudent(param(q, "userId", ""));
+            if (u == null) {
+                send(ex, 404, "application/json; charset=utf-8", "{\"error\":\"user not found\"}");
+                return;
+            }
+            long cents = num(q, "amount", "0");
+            if (cents <= 0) {
+                send(ex, 400, "application/json; charset=utf-8", "{\"error\":\"amount must be positive cents\"}");
+                return;
+            }
+            String date = param(q, "date", java.time.LocalDate.now().toString());
+            boolean low = false;
+            String warning = "";
+            try {
+                transactionService.addExpense(u, cents, date, param(q, "desc", ""),
+                        param(q, "category", "Other"), "true".equalsIgnoreCase(param(q, "academic", "false")));
+            } catch (LowRunwayException e) {
+                low = true;
+                warning = e.getMessage();
+            }
+            dataStore.saveAll(userService, transactionService);
+            send(ex, 200, "application/json; charset=utf-8",
+                    "{\"ok\":true,\"totalSpentCents\":" + transactionService.getTotalExpenses(u.getUserId())
+                    + ",\"lowRunway\":" + low + ",\"warning\":\"" + esc(warning) + "\"}");
+        } catch (IllegalArgumentException e) {
+            send(ex, 400, "application/json; charset=utf-8", "{\"error\":\"" + esc(e.getMessage()) + "\"}");
+        } catch (Exception e) {
+            send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
+        }
+    }
+    
+    private void handleRegister(HttpExchange ex) throws IOException {
+        try {
+            String q = ex.getRequestURI().getRawQuery();
+            String name = param(q, "name", "");
+            String living = StudentUser.COMMUTER.equalsIgnoreCase(param(q, "living", ""))
+                    ? StudentUser.COMMUTER : StudentUser.HOSTEL;
+            boolean scholarship = "true".equalsIgnoreCase(param(q, "scholarship", "false"));
+            long budget = num(q, "budget", "100000");
+            if (name.isEmpty() || budget <= 0) {
+                send(ex, 400, "application/json; charset=utf-8",
+                        "{\"error\":\"name required; budget must be positive cents\"}");
+                return;
+            }
+            StudentUser u = userService.registerStudent(name, living, scholarship, budget);
+            dataStore.saveAll(userService, transactionService);
+            send(ex, 200, "application/json; charset=utf-8",
+                    "{\"userId\":\"" + esc(u.getUserId()) + "\"}");
+        } catch (IllegalArgumentException e) {
+            send(ex, 400, "application/json; charset=utf-8", "{\"error\":\"" + esc(e.getMessage()) + "\"}");
         } catch (Exception e) {
             send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
         }
@@ -228,9 +315,21 @@ public class WebServer {
                 send(ex, 400, "application/json; charset=utf-8", "{\"error\":\"budget must be a positive number of cents\"}");
                 return;
             }
-            StudentUser u = new StudentUser("TEMP", param(q, "name", "Student"),
-                    param(q, "currency", "MYR"), living, scholarship, budget);
+            String uid = param(q, "userId", "");
+            StudentUser u = findStudent(uid);
+            if (u == null) {
+                if (!uid.isEmpty()) {
+                    send(ex, 404, "application/json; charset=utf-8", "{\"error\":\"user not found\"}");
+                    return;
+                }
+                u = new StudentUser("TEMP", param(q, "name", "Student"),
+                        param(q, "currency", "MYR"), living, scholarship, budget);
+            }
             BudgetPlan p = BudgetService.buildFromAI(u);
+            if (!"TEMP".equals(u.getUserId())) {
+                BudgetService.savePlan(u.getUserId(), p);
+                dataStore.saveAll(userService, transactionService);
+            }
             StringBuilder sb = new StringBuilder("{\"categories\":[");
             for (int i = 0; i < p.getCount(); i++) {
                 if (i > 0) sb.append(",");
@@ -244,6 +343,12 @@ public class WebServer {
         }
     }
 
+    
+    private StudentUser findStudent(String id) {
+        if (id == null || id.trim().isEmpty()) return null;
+        User u = userService.findUserById(id.trim());
+        return (u instanceof StudentUser) ? (StudentUser) u : null;
+    }
     /** Reads one value from a raw query string; returns def if missing or blank. */
     private static String param(String query, String key, String def) {
         if (query == null) return def;
