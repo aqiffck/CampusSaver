@@ -638,12 +638,10 @@ function setupExpenseForm() {
 
     if (!desc || cents <= 0) return;
 
-    const id = "T" + (state.transactions.length + 1);
     const date = todayIsoDate();
-    state.transactions.push({ id, desc, category, cents, isAcademic, date });
-    saveState();
+    let serverId = null;
 
-    // Sync expense to backend WebServer API
+    // Sync expense to backend WebServer API and capture returned ID (e.g. "T0001")
     try {
       const uid = await registerUserOnServer(false);
       if (uid) {
@@ -655,10 +653,20 @@ function setupExpenseForm() {
           const freshUid = await registerUserOnServer(true);
           res = await fetch(buildExpenseUrl(freshUid));
         }
+        if (res.ok) {
+          const data = await res.json();
+          if (data.id) {
+            serverId = data.id;
+          }
+        }
       }
     } catch (err) {
       // Offline fallback: keep local transaction saved
     }
+
+    const id = serverId || ("T" + (state.transactions.length + 1));
+    state.transactions.push({ id, serverId, desc, category, cents, isAcademic, date });
+    saveState();
 
     const roundUp = roundUpToRinggit(cents);
     if (roundUp > 0) {
@@ -722,23 +730,49 @@ function renderTransactions(query = "") {
   filtered.forEach(tx => {
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td><strong>${tx.id}</strong></td>
+      <td><strong>${escapeHtml(tx.id)}</strong></td>
       <td>${escapeHtml(tx.desc)} ${tx.isAcademic ? "(Academic)" : ""}</td>
       <td>${escapeHtml(tx.category)}</td>
       <td class="right">${formatMoney(tx.cents, state.displayCurrency)}</td>
-      <td class="right"><button type="button" class="btn-del" data-id="${tx.id}">\u2715</button></td>
+      <td class="right"><button type="button" class="btn-del" data-id="${escapeHtml(tx.id)}">\u2715</button></td>
     `;
     tbody.appendChild(tr);
   });
 
   tbody.querySelectorAll("button[data-id]").forEach(btn => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       const id = btn.getAttribute("data-id");
+      const targetTx = state.transactions.find(t => t.id === id);
+      if (!targetTx) return;
+
+      btn.disabled = true;
+      const serverTxId = targetTx.serverId || (/^T\d{4,}$/i.test(targetTx.id) ? targetTx.id : null);
+
+      if (state.userId && serverTxId) {
+        try {
+          const delUrl = `/api/expense/delete?userId=${encodeURIComponent(state.userId)}&id=${encodeURIComponent(serverTxId)}`;
+          const res = await fetch(delUrl);
+          if (res.ok) {
+            const data = await res.json();
+            const cur = state.displayCurrency;
+            if (typeof data.totalSpentCents === "number") {
+              document.getElementById("statSpent").textContent = formatMoney(data.totalSpentCents, cur);
+              document.getElementById("statRemaining").textContent = formatMoney(state.budgetCents - data.totalSpentCents, cur);
+            }
+            if (typeof data.runwayDays === "number") {
+              document.getElementById("statRunway").textContent = formatRunway(data.runwayDays);
+            }
+          }
+        } catch (err) {
+          // Offline or pre-existing local expense: still remove locally
+        }
+      }
+
       state.transactions = state.transactions.filter(t => t.id !== id);
       saveState();
       const searchEl = document.getElementById("txSearchInput");
       renderTransactions(searchEl ? searchEl.value : "");
-      updateSummaryCards();
+      await updateSummaryCards();
     });
   });
 }
