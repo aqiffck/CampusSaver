@@ -36,10 +36,12 @@ public class DataStore {
                 if (!tx.addLoadedTransaction(parseTransaction(txLines[i]))) skipped++;
             }
         }
+        BudgetService.setPlanCount(
+             files.loadBudgets(BudgetService.getPlanUserIds(), BudgetService.getPlans()));
         return skipped;
     }
 
-    /** Saves everything. Returns true only if all three files were written. */
+    /** Saves everything. Returns true only if all four files were written. */
     public boolean saveAll(UserService users, TransactionService tx) {
         if (users == null || tx == null) return false;
         boolean ok = files.saveUsers(USERS_FILE, users.getUsers());
@@ -55,6 +57,8 @@ public class DataStore {
         String[] goalLines = new String[g];
         for (int i = 0; i < g; i++) goalLines[i] = goals[i].toFileFormat();
         ok = files.saveRecords(GOALS_FILE, goalLines) && ok;
+        ok = files.saveBudgets(BudgetService.getPlanUserIds(), BudgetService.getPlans(),
+        BudgetService.getPlanCount()) && ok;
         return ok;
     }
 
