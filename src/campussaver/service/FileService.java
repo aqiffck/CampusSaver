@@ -1,10 +1,10 @@
 package campussaver.service;
 
 import campussaver.model.AdminUser;
+import campussaver.model.BudgetPlan;
 import campussaver.model.SponsorUser;
 import campussaver.model.StudentUser;
 import campussaver.model.User;
-
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -188,5 +188,215 @@ public class FileService {
         }
 
         return result;
+    }
+
+    // ==================== BUDGETS / TEMPLATES / REPORTS ====================
+
+    private static final String BUDGETS_FILE = "data/budgets.txt";
+    private static final String TEMPLATES_FILE = "data/templates.txt";
+
+    private String clean(String text) {
+        if (text == null) {
+            return "";
+        }
+        return text.replace("|", "/").replace("\n", " ").replace("\r", " ").trim();
+    }
+
+    public boolean saveBudgets(String[] userIds, BudgetPlan[] plans, int count) {
+        if (userIds == null || plans == null || count < 0
+                || count > userIds.length || count > plans.length) {
+            return false;
+        }
+
+        String[] records = new String[count * BudgetPlan.MAX];
+        int saved = 0;
+
+        for (int i = 0; i < count; i++) {
+            if (plans[i] == null || userIds[i] == null) {
+                continue;
+            }
+            for (int j = 0; j < plans[i].getCount(); j++) {
+                records[saved++] = clean(userIds[i]) + "|"
+                        + clean(plans[i].getCategory(j)) + "|"
+                        + plans[i].getPercent(j);
+            }
+        }
+
+        return saveRecords(BUDGETS_FILE, records);
+    }
+
+    public int loadBudgets(String[] userIds, BudgetPlan[] plans) {
+        if (userIds == null || plans == null) {
+            return 0;
+        }
+
+        String[] lines = loadRecords(BUDGETS_FILE);
+        int count = 0;
+
+        for (String line : lines) {
+            String[] f = line.split("\\|", -1);
+
+            try {
+                if (f.length != 3) {
+                    System.err.println("Skipping invalid budget: " + line);
+                    continue;
+                }
+
+                int percent = Integer.parseInt(f[2].trim());
+
+                if (percent < 0 || percent > 100) {
+                    System.err.println("Skipping invalid budget: " + line);
+                    continue;
+                }
+
+                int index = -1;
+                for (int i = 0; i < count; i++) {
+                    if (userIds[i].equals(f[0])) {
+                        index = i;
+                        break;
+                    }
+                }
+
+                if (index == -1) {
+                    if (count >= userIds.length || count >= plans.length) {
+                        continue;
+                    }
+                    index = count++;
+                    userIds[index] = f[0];
+                    plans[index] = new BudgetPlan();
+                }
+
+                if (!plans[index].add(f[1], percent)) {
+                    System.err.println("Skipping invalid or excess category: " + line);
+                }
+
+            } catch (IllegalArgumentException exception) {
+                System.err.println("Skipping invalid budget: " + line);
+            }
+        }
+
+        return count;
+    }
+
+    public boolean saveTemplates(BudgetPlan hostel, BudgetPlan commuter) {
+        String[] records = new String[BudgetPlan.MAX * 2];
+        int saved = 0;
+
+        if (hostel != null) {
+            for (int i = 0; i < hostel.getCount(); i++) {
+                records[saved++] = "HOSTEL|" + clean(hostel.getCategory(i))
+                        + "|" + hostel.getPercent(i);
+            }
+        }
+
+        if (commuter != null) {
+            for (int i = 0; i < commuter.getCount(); i++) {
+                records[saved++] = "COMMUTER|" + clean(commuter.getCategory(i))
+                        + "|" + commuter.getPercent(i);
+            }
+        }
+
+        return saveRecords(TEMPLATES_FILE, records);
+    }
+
+    public int loadTemplates(BudgetPlan hostel, BudgetPlan commuter) {
+        if (hostel == null || commuter == null) {
+            return 0;
+        }
+        if (hostel.getCount() > 0 || commuter.getCount() > 0) {
+            return 0;
+        }
+
+        BudgetPlan h = new BudgetPlan();
+        BudgetPlan c = new BudgetPlan();
+
+        for (String line : loadRecords(TEMPLATES_FILE)) {
+            String[] f = line.split("\\|", -1);
+
+            try {
+                if (f.length != 3) {
+                    System.err.println("Skipping invalid template: " + line);
+                    continue;
+                }
+
+                int percent = Integer.parseInt(f[2].trim());
+                BudgetPlan target;
+
+                if (f[0].equals("HOSTEL")) {
+                    target = h;
+                } else if (f[0].equals("COMMUTER")) {
+                    target = c;
+                } else {
+                    System.err.println("Skipping unknown living type: " + line);
+                    continue;
+                }
+
+                if (!target.add(f[1], percent)) {
+                    System.err.println("Skipping invalid or excess category: " + line);
+                }
+
+            } catch (IllegalArgumentException exception) {
+                System.err.println("Skipping invalid template: " + line);
+            }
+        }
+
+        if (totalPercent(h) != 100 || totalPercent(c) != 100) {
+            createDefaultTemplates(hostel, commuter);
+            saveTemplates(hostel, commuter);
+            return 0;
+        }
+
+        int loaded = 0;
+        for (int i = 0; i < h.getCount(); i++) {
+            if (hostel.add(h.getCategory(i), h.getPercent(i))) {
+                loaded++;
+            }
+        }
+        for (int i = 0; i < c.getCount(); i++) {
+            if (commuter.add(c.getCategory(i), c.getPercent(i))) {
+                loaded++;
+            }
+        }
+        return loaded;
+    }
+
+    private int totalPercent(BudgetPlan plan) {
+        int total = 0;
+        for (int i = 0; i < plan.getCount(); i++) {
+            total += plan.getPercent(i);
+        }
+        return total;
+    }
+
+    private void createDefaultTemplates(BudgetPlan hostel, BudgetPlan commuter) {
+        hostel.add("Food", 40);
+        hostel.add("Transport", 10);
+        hostel.add("Education", 20);
+        hostel.add("Personal", 20);
+        hostel.add("Emergency", 10);
+
+        commuter.add("Food", 35);
+        commuter.add("Transport", 25);
+        commuter.add("Education", 15);
+        commuter.add("Personal", 15);
+        commuter.add("Emergency", 10);
+    }
+
+    public boolean saveReport(String fileName, String content) {
+        if (fileName == null || fileName.isBlank() || content == null
+                || fileName.contains("/") || fileName.contains("\\")
+                || fileName.contains("..")) {
+            return false;
+        }
+
+        try {
+            Path path = Paths.get("data", fileName);
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, content, StandardCharsets.UTF_8);
+            return true;
+        } catch (IOException | SecurityException | IllegalArgumentException exception) {
+            System.err.println("Unable to save report: " + exception.getMessage());
+            return false;
+        }
     }
 }
