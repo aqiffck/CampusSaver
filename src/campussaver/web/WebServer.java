@@ -48,6 +48,7 @@ public class WebServer {
         server.createContext("/api/budget", this::handleBudget);
         server.createContext("/api/register", this::handleRegister);
         server.createContext("/api/expense", this::handleExpense);
+        server.createContext("/api/expense/delete", this::handleDeleteExpense);
         server.createContext("/api/tips", this::handleTips);
         server.createContext("/api/survival", this::handleSurvival);
         server.createContext("/api/sponsor-report", this::handleSponsorReport);
@@ -255,8 +256,10 @@ public class WebServer {
                 warning = e.getMessage();
             }
             dataStore.saveAll(userService, transactionService);
+            Transaction[] allTx = transactionService.getTransactions();
+            String newId = allTx[transactionService.getTransactionCount() - 1].getId();
             send(ex, 200, "application/json; charset=utf-8",
-                    "{\"ok\":true,\"totalSpentCents\":" + transactionService.getTotalExpenses(u.getUserId())
+                   "{\"ok\":true,\"id\":\"" + esc(newId) + "\",\"totalSpentCents\":" + transactionService.getTotalExpenses(u.getUserId())
                     + ",\"lowRunway\":" + low + ",\"warning\":\"" + esc(warning) + "\"}");
         } catch (IllegalArgumentException e) {
             send(ex, 400, "application/json; charset=utf-8", "{\"error\":\"" + esc(e.getMessage()) + "\"}");
@@ -264,7 +267,44 @@ public class WebServer {
             send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
         }
     }
-    
+    private void handleDeleteExpense(HttpExchange ex) throws IOException {
+        try {
+            String q = ex.getRequestURI().getRawQuery();
+            StudentUser u = findStudent(param(q, "userId", ""));
+            if (u == null) {
+                send(ex, 404, "application/json; charset=utf-8", "{\"error\":\"user not found\"}");
+                return;
+            }
+            String id = param(q, "id", "");
+            Transaction[] all = transactionService.getTransactions();
+            boolean owned = false;
+            for (int i = 0; i < transactionService.getTransactionCount(); i++) {
+                Transaction t = all[i];
+                if (t instanceof ExpenseTransaction && t.getId() != null
+                        && t.getId().equalsIgnoreCase(id)
+                        && u.getUserId().equalsIgnoreCase(t.getUserId())) {
+                    owned = true;
+                    break;
+                }
+            }
+            if (!owned) {
+                send(ex, 404, "application/json; charset=utf-8", "{\"error\":\"expense not found\"}");
+                return;
+            }
+            transactionService.deleteById(id);
+            dataStore.saveAll(userService, transactionService);
+            long spent = transactionService.getTotalExpenses(u.getUserId());
+            PredictorService p = new PredictorService();
+            int day = java.time.LocalDate.now().getDayOfMonth();
+            send(ex, 200, "application/json; charset=utf-8",
+                    "{\"ok\":true,\"totalSpentCents\":" + spent
+                    + ",\"runwayDays\":" + p.remainingRunwayDays(u, spent, day)
+                    + ",\"lowRunway\":" + p.isLowRunway(u, spent, day) + "}");
+        } catch (Exception e) {
+            send(ex, 500, "application/json; charset=utf-8", "{\"error\":\"server error\"}");
+        }
+    }
+
     private void handleRegister(HttpExchange ex) throws IOException {
         try {
             String q = ex.getRequestURI().getRawQuery();
