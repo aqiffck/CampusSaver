@@ -1,5 +1,6 @@
 package campussaver.service;
 
+import campussaver.exception.InvalidInputException;
 import campussaver.exception.LowRunwayException;
 import campussaver.model.ExpenseTransaction;
 import campussaver.model.SavingsGoal;
@@ -29,10 +30,10 @@ public class TransactionService {
                                          String desc, String category, boolean academic)
             throws LowRunwayException {
         if (u == null) {
-            throw new IllegalArgumentException("Student user cannot be null.");
+            throw new InvalidInputException("Student user cannot be null.");
         }
         if (cents <= 0) {
-            throw new IllegalArgumentException("Expense amount must be greater than 0.");
+            throw new InvalidInputException("Expense amount must be greater than 0.");
         }
         date = validDate(date);
         String safeDesc = (desc == null) ? "" : desc.replace("|", "/").trim();
@@ -78,7 +79,7 @@ public class TransactionService {
     public SavingsTransaction addRoundUpSaving(StudentUser u, long expenseCents,
                                                String date, String sourceId, String goalId) {
         if (u == null) {
-            throw new IllegalArgumentException("Student user cannot be null.");
+            throw new InvalidInputException("Student user cannot be null.");
         }
         date = validDate(date);
         long roundUpCents = Money.roundUpToRinggit(expenseCents);
@@ -208,13 +209,13 @@ public class TransactionService {
      */
     public SavingsGoal addGoal(String userId, String name, long targetCents) {
         if (userId == null || userId.trim().isEmpty()) {
-            throw new IllegalArgumentException("User ID cannot be empty.");
+            throw new InvalidInputException("User ID cannot be empty.");
         }
         if (name == null || name.trim().isEmpty()) {
-            throw new IllegalArgumentException("Goal name cannot be empty.");
+            throw new InvalidInputException("Goal name cannot be empty.");
         }
         if (targetCents <= 0) {
-            throw new IllegalArgumentException("Goal target must be greater than 0.");
+            throw new InvalidInputException("Goal target must be greater than 0.");
         }
 
         ensureGoalCapacity();
@@ -320,13 +321,13 @@ public class TransactionService {
     /** Accepts only a real date as yyyy-MM-dd. Returns it trimmed, or throws IllegalArgumentException. */
     private static String validDate(String date) {
         if (date == null) {
-            throw new IllegalArgumentException("Date is required (yyyy-MM-dd).");
+            throw new InvalidInputException("Date is required (yyyy-MM-dd).");
         }
         String d = date.trim();
         try {
             java.time.LocalDate.parse(d);
         } catch (java.time.format.DateTimeParseException e) {
-            throw new IllegalArgumentException("Date must be a real date in yyyy-MM-dd format.");
+            throw new InvalidInputException("Date must be a real date in yyyy-MM-dd format.");
         }
         return d;
     }
