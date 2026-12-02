@@ -1,5 +1,6 @@
 package campussaver.service;
 
+import campussaver.exception.InvalidInputException;
 import campussaver.model.AdminUser;
 import campussaver.model.StudentUser;
 import campussaver.model.User;
@@ -23,15 +24,15 @@ public class UserService {
     public StudentUser registerStudent(String name, String livingType,
                                        boolean hasScholarship, long budgetCents) {
         if (name == null || name.trim().isEmpty()) {
-            throw new IllegalArgumentException("Student name cannot be empty.");
+            throw new InvalidInputException("Student name cannot be empty.");
         }
         if (budgetCents <= 0) {
-            throw new IllegalArgumentException("Monthly budget must be greater than 0.");
+            throw new InvalidInputException("Monthly budget must be greater than 0.");
         }
 
         String cleanName = cleanText(name);
         if (isDuplicateStudentName(cleanName)) {
-            throw new IllegalArgumentException("A student with the name \"" + cleanName + "\" already exists.");
+            throw new InvalidInputException("A student with the name \"" + cleanName + "\" already exists.");
         }
 
         ensureCapacity();
@@ -48,7 +49,7 @@ public class UserService {
      */
     public AdminUser registerAdmin(String name, String department) {
         if (name == null || name.trim().isEmpty()) {
-            throw new IllegalArgumentException("Admin name cannot be empty.");
+            throw new InvalidInputException("Admin name cannot be empty.");
         }
              String cleanDept = cleanText(department);
 
