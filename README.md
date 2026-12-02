@@ -2,7 +2,7 @@
 
 A Java application with an HTML/CSS/JavaScript browser frontend and a Java backend that helps students plan their monthly budget, track spending, and avoid running out of cash before the month ends. Built for the WIX1002 group assignment and the FOP Hackathon, **Track 8 (Fintech)**.
 
-**Team:** [Member 1], [Member 2], [Member 3], [Member 4] | **Due:** 10 Dec 2026, 11:00 pm
+**Team:** Aqiff, Wazna, Marscha, Nezar | **Due:** 10 Dec 2026, 11:00 pm
 
 ## Why it matters (UN SDGs)
 - **SDG 4, Quality Education:** students who run out of money mid-semester risk missing meals, books or fees. CampusSaver helps them plan so money lasts until the month ends.
@@ -31,7 +31,7 @@ A Java application with an HTML/CSS/JavaScript browser frontend and a Java backe
 
 ```
 Add expense
-    Web page (web/) -> WebServer -> InputHelper validates input
+  Web page (web/) -> WebServer -> input validation
   -> TransactionService saves expense in Transaction[] (cents)
   -> optional round-up -> SavingsTransaction into a SavingsGoal
   -> if budget almost gone: LowRunwayException (after saving) -> warning shown
@@ -48,7 +48,7 @@ Predictor and runway (F2, F5)
 
 Sponsor report (F6)
   Java totals academic vs personal -> AI only words the summary
-  -> FileService saves data/report_<userId>.txt
+  -> FileService saves a report file under data/
 ```
 
 ## Class map
@@ -57,10 +57,11 @@ User (abstract)         -> StudentUser, AdminUser, SponsorUser
 Transaction (abstract)  -> ExpenseTransaction, SavingsTransaction
 Other models: SavingsGoal, BudgetPlan
 Services: UserService, TransactionService, BudgetService, PredictorService,
-          CurrencyService, FileService, AIService, AIHelper
+          SponsorReportService, CurrencyService, FileService, DataStore,
+          AIService, AIHelper
 Utilities: InputHelper, Money
-Exceptions: AIServiceException, LowRunwayException
-Main: CampusSaverApp (terminal test menu), WebServer (connects web/ pages to services)
+Exceptions: InvalidInputException, LowRunwayException, AIServiceException, RateFetchException
+Main: CampusSaverApp (console menu), WebServer (connects web/ pages to services)
 ```
 
 ## Project rules
@@ -70,7 +71,7 @@ Main: CampusSaverApp (terminal test menu), WebServer (connects web/ pages to ser
 - Missing key or no internet means `AIServiceException`, a fallback message, and the program keeps running.
 - Every AI reply is appended to `data/ai_log.txt`.
 - Invalid input never crashes the app.
-- - Frontend: plain HTML, CSS and JavaScript in `web/`, served by `WebServer` (`com.sun.net.httpserver.HttpServer`). All logic, validation and file I/O stay in Java.
+- Frontend: plain HTML, CSS and JavaScript in `web/`, served by `WebServer` (`com.sun.net.httpserver.HttpServer`). All logic, validation and file I/O stay in Java.
 - Service classes never use `Scanner` or `System.out`. They take parameters and return values or throw exceptions.
 
 ## Setup (for evaluators)
@@ -78,22 +79,28 @@ Main: CampusSaverApp (terminal test menu), WebServer (connects web/ pages to ser
 2. Copy `config.example.txt` to `config.txt` in the project root, then fill it in:
    ```
    API_KEY=your_key_here
-   
    API_MODEL=<Groq model name, e.g. openai/gpt-oss-120b>
    ```
    Without a valid key the app still works, using fallback text.
 3. Compile from the project root:
    - Windows PowerShell: `javac --release 17 -d out (Get-ChildItem -Recurse src -Filter *.java).FullName`
-   - Mac/Linux: `javac --release 17 -d out src/campussaver/*/*.java`
+   - Mac/Linux: `javac --release 17 -d out $(find src -name "*.java")`
 4. Run from the project root (so `data/` is created there):
+   - Web app: `java -cp out campussaver.web.WebServer`, then open http://localhost:8080
+   - Console version: `java -cp out campussaver.main.CampusSaverApp`
 
 ## Data files (`data/`)
-See `TEAM_CHECKLIST.md` section 7 for the exact column layout of `users.txt`, `transactions.txt`, `budgets.txt`, `goals.txt`, `templates.txt`, `rates.txt` and `ai_log.txt`.
+| File | Format |
+| :--- | :--- |
+| `users.txt` | `id\|role\|name\|currency\|livingType\|scholarship\|budgetCents\|sponsorId` |
+| `transactions.txt` | `id\|type\|userId\|cents\|date\|desc\|category\|isAcademic\|goalName` |
+| `budgets.txt` | `userId\|category\|percent` |
+| `goals.txt` | `goalId\|userId\|name\|targetCents\|savedCents` |
+| `templates.txt` | `livingType\|category\|percent` (HOSTEL or COMMUTER, each totals 100) |
+| `rates.txt` | `code\|rate` (for example `MYR\|1.0000`) |
+| `ai_log.txt` | `timestamp\|reply` (append only) |
 
-## Team workflow
-- `TEAM_CHECKLIST.md` has the build order and the locked method signatures. Do not rename them.
-- Each member has a `MEMBERx_CHECKLIST.md` in the repo root.
-- Work on your own branch, open a pull request, and the team leader merges. Never push directly to `main`. Never commit `config.txt`.
+Sponsor reports are saved as `data/sponsor_report_<userId>.txt`.
 
 ## Disclaimer
 General guidance only, not financial advice. Students in financial difficulty should contact the university financial aid office.
