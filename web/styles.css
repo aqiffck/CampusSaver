@@ -534,8 +534,6 @@ h1, h2, h3, .brand, .kpi-num {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(145deg, #fef9e7 0%, #fcefc7 100%);
-  border: 1.5px solid #fde68a;
   border-radius: var(--radius-lg);
   padding: 1.25rem;
   min-height: 150px;
@@ -762,16 +760,6 @@ h1, h2, h3, .brand, .kpi-num {
   margin: 0.45rem 0 1.1rem;
   color: var(--muted);
   font-size: 0.9rem;
-}
-
-.code-chip {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.75rem;
-  background: var(--surface-tint);
-  border: 1px solid var(--border);
-  padding: 0.24rem 0.6rem;
-  border-radius: var(--radius-pill);
-  color: var(--muted);
 }
 
 .stack-form {
@@ -1124,7 +1112,6 @@ select:focus {
 }
 
 .site-footer {
-  border-top: 1px solid var(--border);
   padding: 1.4rem 0;
   text-align: center;
   color: var(--muted);

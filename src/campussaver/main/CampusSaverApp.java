@@ -4,6 +4,7 @@ import campussaver.exception.AIServiceException;
 import campussaver.exception.LowRunwayException;
 import campussaver.model.BudgetPlan;
 import campussaver.model.ExpenseTransaction;
+import campussaver.model.SavingsGoal;
 import campussaver.model.StudentUser;
 import campussaver.model.Transaction;
 import campussaver.model.User;
@@ -37,6 +38,11 @@ public class CampusSaverApp {
     private static final Transaction[] transactions = new Transaction[MAX_TRANSACTIONS];
     private static int txCount = 0;
 
+    private static final int MAX_GOALS = 100;
+    private static final String GOAL_FILE = "data/goals.txt";
+    private static final SavingsGoal[] goals = new SavingsGoal[MAX_GOALS];
+    private static int goalCount = 0;
+
     private static final CurrencyService currencyService = new CurrencyService();
     private static final PredictorService predictorService = new PredictorService();
     private static final AIService aiService = new AIService();
@@ -49,6 +55,7 @@ public class CampusSaverApp {
         UserService userService = new UserService();
         TransactionService transactionService = new TransactionService();
         new DataStore().loadAll(userService, transactionService);
+        
 
         User[] loadedUsers = userService.getUsers();
         for (int i = 0; i < userService.getUserCount() && userCount < MAX_USERS; i++) {
@@ -58,7 +65,7 @@ public class CampusSaverApp {
         for (int i = 0; i < transactionService.getTransactionCount() && txCount < MAX_TRANSACTIONS; i++) {
             transactions[txCount++] = loadedTx[i];
         }
-        // templates and set counts
+        loadGoals();
 
         System.out.println("==========================================");
         System.out.println("   Welcome to CampusSaver (CLI Menu)");
@@ -194,7 +201,7 @@ public class CampusSaverApp {
                     showRunwayAndSurvival(student);
                     break;
                 case 7:
-                    System.out.println("Savings goals module will connect once GoalService is merged.");
+                    manageSavingsGoals(input, student);
                     break;
                 case 8:
                     showSponsorReport(student);
@@ -230,10 +237,23 @@ public class CampusSaverApp {
             boolean wantRoundUp = InputHelper.readYesNo(input,
                     "Round up " + Money.format(roundUp) + " into a savings goal? (Y/N): ");
             if (wantRoundUp) {
-                // TODO (when GoalService is merged): add roundUp cents to active goal
-                System.out.println(
-                        "Round-up of " + Money.format(roundUp) + " noted (will link to GoalService once merged).");
-            }
+    SavingsGoal activeGoal = null;
+    for (int i = 0; i < goalCount; i++) {
+        if (goals[i] != null && goals[i].getUserId().equals(student.getUserId())) {
+            activeGoal = goals[i];
+            break;
+        }
+    }
+
+    if (activeGoal != null) {
+        activeGoal.deposit(roundUp);
+        System.out.println("Added " + Money.format(roundUp) + " to \"" + activeGoal.getName()
+                + "\" (" + Money.format(activeGoal.getSavedCents()) + " / "
+                + Money.format(activeGoal.getTargetCents()) + ", " + activeGoal.percentDone() + "%).");
+    } else {
+        System.out.println("No savings goal found yet—create one under Savings Goals first!");
+    }
+}
         }
 
         // Check low runway after expense is saved
@@ -241,6 +261,34 @@ public class CampusSaverApp {
             checkRunwayWarning(student);
         } catch (LowRunwayException e) {
             System.out.println("WARNING: " + e.getMessage());
+        }
+    }
+
+    private static void manageSavingsGoals(Scanner input, StudentUser student) {
+        System.out.println("\n--- Your Savings Goals ---");
+        int found = 0;
+        for (int i = 0; i < goalCount; i++) {
+            if (goals[i] != null && goals[i].getUserId().equals(student.getUserId())) {
+                System.out.println("- [" + goals[i].getGoalId() + "] " + goals[i].getName()
+                        + ": " + Money.format(goals[i].getSavedCents()) + " / "
+                        + Money.format(goals[i].getTargetCents()) + " (" + goals[i].percentDone() + "%)");
+                found++;
+            }
+        }
+        if (found == 0) {
+            System.out.println("No savings goals yet.");
+        }
+
+        if (InputHelper.readYesNo(input, "Create a new savings goal? (Y/N): ")) {
+            if (goalCount >= MAX_GOALS) {
+                System.out.println("Goal limit reached.");
+                return;
+            }
+            String name = InputHelper.readNonEmpty(input, "Goal name (e.g., Emergency Fund): ");
+            long targetCents = InputHelper.readMoney(input, "Target amount (RM): ");
+            String goalId = "G" + (goalCount + 1);
+            goals[goalCount++] = new SavingsGoal(goalId, student.getUserId(), name, targetCents);
+            System.out.println("Created goal: " + name + " (" + Money.format(targetCents) + ")");
         }
     }
 
@@ -525,5 +573,38 @@ public class CampusSaverApp {
             tSvc.addLoadedTransaction(transactions[i]);
         }
         new DataStore().saveAll(uSvc, tSvc);
+        saveGoals();
+    }
+
+    private static void loadGoals() {
+        File file = new File(GOAL_FILE);
+        if (!file.exists()) return;
+        try (Scanner fileScanner = new Scanner(file)) {
+            while (fileScanner.hasNextLine() && goalCount < MAX_GOALS) {
+                String line = fileScanner.nextLine().trim();
+                if (line.isEmpty()) continue;
+                String[] parts = line.split("\\|");
+                if (parts.length == 5) {
+                    long target = Long.parseLong(parts[3]);
+                    long saved = Long.parseLong(parts[4]);
+                    goals[goalCount++] = new SavingsGoal(parts[0], parts[1], parts[2], target, saved);
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("Warning: Could not load saved goals.");
+        }
+    }
+
+    private static void saveGoals() {
+        new File("data").mkdirs();
+        try (PrintWriter pw = new PrintWriter(new FileWriter(GOAL_FILE))) {
+            for (int i = 0; i < goalCount; i++) {
+                if (goals[i] != null) {
+                    pw.println(goals[i].toFileFormat());
+                }
+            }
+        } catch (IOException e) {
+            System.out.println("Warning: Could not save goals.");
+        }
     }
 }
