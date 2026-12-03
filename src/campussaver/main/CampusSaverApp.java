@@ -527,7 +527,23 @@ public class CampusSaverApp {
             return;
         }
         new File("data").mkdirs();
-        try (PrintWriter pw = new PrintWriter(new FileWriter(TEMPLATE_FILE, true))) {
+        String[] kept = new String[200];
+        int keptCount = 0;
+        try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(TEMPLATE_FILE))) {
+            String line;
+            while ((line = br.readLine()) != null && keptCount < kept.length) {
+                String[] f = line.split("\\|");
+                if (f.length == 3 && !f[0].trim().equalsIgnoreCase(livingType)) {
+                    kept[keptCount++] = line;
+                }
+            }
+        } catch (IOException e) {
+            // no file yet, nothing to keep
+        }
+        try (PrintWriter pw = new PrintWriter(new FileWriter(TEMPLATE_FILE, false))) {
+            for (int i = 0; i < keptCount; i++) {
+                pw.println(kept[i]);
+            }
             pw.println(livingType + "|Food|" + food);
             pw.println(livingType + "|Transport|" + transport);
             pw.println(livingType + "|Academic|" + academic);
