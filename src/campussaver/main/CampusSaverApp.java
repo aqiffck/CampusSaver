@@ -2,9 +2,11 @@ package campussaver.main;
 
 import campussaver.exception.AIServiceException;
 import campussaver.exception.LowRunwayException;
+import campussaver.model.AdminUser;
 import campussaver.model.BudgetPlan;
 import campussaver.model.ExpenseTransaction;
 import campussaver.model.SavingsGoal;
+import campussaver.model.SponsorUser;
 import campussaver.model.StudentUser;
 import campussaver.model.Transaction;
 import campussaver.model.User;
@@ -143,6 +145,34 @@ public class CampusSaverApp {
         System.out.println("Student registered: " + student.getName() + " (" + id + ")");
         return student;
     }
+    private static String nextUserId(String prefix) {
+        int n = 1;
+        while (true) {
+            String id = String.format("%s%03d", prefix, n);
+            boolean used = false;
+            for (int i = 0; i < userCount; i++) {
+                if (users[i].getUserId().equalsIgnoreCase(id)) {
+                    used = true;
+                    break;
+                }
+            }
+            if (!used) {
+                return id;
+            }
+            n++;
+        }
+    }
+
+    private static void registerSponsor(Scanner input) {
+        if (userCount >= MAX_USERS) {
+            System.out.println("User limit reached.");
+            return;
+        }
+        String name = InputHelper.readNonEmpty(input, "Sponsor name: ").replace("|", "/").trim();
+        String id = nextUserId("S");
+        users[userCount++] = new SponsorUser(id, name, "MYR");
+        System.out.println("Sponsor registered: " + name + " (" + id + ")");
+    }
 
     private static User registerAdmin(Scanner input) {
         if (userCount >= MAX_USERS) {
@@ -150,14 +180,10 @@ public class CampusSaverApp {
             return null;
         }
         String name = InputHelper.readNonEmpty(input, "Admin name: ");
-        String id = "A" + (userCount + 1);
-        // Uses anonymous User subclass until AdminUser.java is merged by teammate
-        User admin = new User(id, name, "MYR") {
-            @Override
-            public String getUserRole() {
-                return "ADMIN";
-            }
-        };
+        String department = InputHelper.readNonEmpty(input, "Department: ");
+        String id = nextUserId("A");
+        User admin = new AdminUser(id, name.replace("|", "/").trim(), "MYR",
+                department.replace("|", "/").trim());
         users[userCount++] = admin;
         System.out.println("Admin registered: " + admin.getName() + " (" + id + ")");
         return admin;
@@ -469,12 +495,15 @@ public class CampusSaverApp {
                     }
                     break;
                 case 2:
-                    int action = InputHelper.readInt(input, "1 = Add Student, 2 = Remove User: ", 1, 2);
+                    int action = InputHelper.readInt(input,
+                            "1 = Add Student, 2 = Remove User, 3 = Add Sponsor: ", 1, 3);
                     if (action == 1) {
                         registerStudent(input);
-                    } else {
+                    } else if (action == 2) {
                         String delId = InputHelper.readNonEmpty(input, "Enter User ID to remove: ");
                         removeUser(delId, admin.getUserId());
+                    } else {
+                        registerSponsor(input);
                     }
                     break;
                 case 3:
