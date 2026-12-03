@@ -88,12 +88,12 @@ public class CampusSaverApp {
                 }
             }
 
-            if ("STUDENT".equals(currentUser.getUserRole())) {
+                       if ("STUDENT".equals(currentUser.getUserRole())) {
                 studentMenu(input, (StudentUser) currentUser);
             } else if ("ADMIN".equals(currentUser.getUserRole())) {
                 adminMenu(input, currentUser);
             } else {
-                System.out.println("Sponsor role view will be enabled once SponsorUser is merged.");
+                sponsorMenu(input, currentUser);
             }
         }
         input.close();
@@ -413,6 +413,31 @@ public class CampusSaverApp {
         System.out.println("\n--- Runway & Survival Plan ---");
         System.out.println("Remaining Budget: " + Money.format(remaining) + " | Runway: " + runway + " days");
         System.out.println(AIService.survivalPlan(remaining, runway, student.getLivingType()));
+    }
+
+    private static void sponsorMenu(Scanner input, User sponsor) {
+        System.out.println("\n=== Sponsor Menu (" + sponsor.getName() + ") ===");
+        while (true) {
+            System.out.println("1. View a student's sponsor report");
+            System.out.println("2. Back to login");
+            int choice = InputHelper.readInt(input, "Select option (1-2): ", 1, 2);
+            if (choice == 2) {
+                return;
+            }
+            String id = InputHelper.readNonEmpty(input, "Enter Student ID: ").trim();
+            StudentUser found = null;
+            for (int i = 0; i < userCount; i++) {
+                if (users[i] instanceof StudentUser && users[i].getUserId().equalsIgnoreCase(id)) {
+                    found = (StudentUser) users[i];
+                    break;
+                }
+            }
+            if (found == null) {
+                System.out.println("No student found with ID " + id + ".");
+                continue;
+            }
+            showSponsorReport(found);
+        }
     }
 
     private static void showSponsorReport(StudentUser student) {
