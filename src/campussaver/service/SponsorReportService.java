@@ -67,13 +67,8 @@ public class SponsorReportService {
             }
         }
 
+        
         sb.append("\nSummary:\n");
-        if (total == 0) {
-            sb.append("No expenses have been recorded yet.");
-        } else {
-            sb.append(AIService.sponsorWording(student.getName(), total, academic, academicPercent).trim());
-        }
-            sb.append("\nSummary:\n");
         boolean aiWritten = false;
         if (total == 0) {
             sb.append("No expenses have been recorded yet.");
