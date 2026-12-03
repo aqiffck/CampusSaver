@@ -28,7 +28,7 @@ public class SavingsTransaction extends Transaction {
     /**
      * One-line summary for menus/UI. Uses "tracks savings" per team rules.
      */
-    @Override
+    @Override 
     public String getSummary() {
         String goalText = goalName.isEmpty() ? "General Bucket" : goalName;
         String sourceText = sourceId.isEmpty() ? "" : " (from " + sourceId + ")";
