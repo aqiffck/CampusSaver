@@ -912,7 +912,7 @@ async function fetchTipsAndSurvival(totalSpent, daysPassed, fallbackRunway) {
       const sData = await sRes.json();
       if (sRes.ok && sData.lowRunway && sData.plan) {
         document.getElementById("survivalDaysText").textContent = String(sData.runwayDays);
-        document.getElementById("survivalPlanText").textContent = sData.plan;
+                document.getElementById("survivalPlanText").textContent = sData.plan.replace(/\*\*/g, "");
         survivalPanel.classList.remove("hidden");
       } else {
         survivalPanel.classList.add("hidden");
