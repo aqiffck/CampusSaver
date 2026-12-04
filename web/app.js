@@ -837,7 +837,7 @@ async function fetchTipsAndSurvival(totalSpent, daysPassed, fallbackRunway) {
     return;
   }
 
-  const fallbackTipsUrl = `/api/tips?name=${name}&living=${living}&budget=${state.budgetCents}&spent=${totalSpent}&day=${daysPassed}¤cy=${encodeURIComponent(cur)}`;
+  const fallbackTipsUrl = `/api/tips?name=${name}&living=${living}&budget=${state.budgetCents}&spent=${totalSpent}&day=${daysPassed}&currency=${encodeURIComponent(cur)}`;
   const tipsUrl = state.userId
     ? `/api/tips?userId=${encodeURIComponent(state.userId)}`
     : fallbackTipsUrl;
@@ -849,7 +849,7 @@ async function fetchTipsAndSurvival(totalSpent, daysPassed, fallbackRunway) {
 
   try {
     let res = await fetch(tipsUrl);
-    if (res.status === 404 && state.userId) {
+    if (res.status === 404 && state.userId) {s
       state.userId = null;
       saveState();
       res = await fetch(fallbackTipsUrl);
