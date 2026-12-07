@@ -27,13 +27,13 @@ A Java application with an HTML/CSS/JavaScript browser frontend and a Java backe
 
 ## How it works
 
-**Golden rule: Java calculates, AI only writes words.** Every number (totals, runway, percentages, report figures) comes from Java. The AI only proposes a split, writes tips and plans, and words the report. If the AI is unavailable, the app shows a fallback and keeps running.
+**Golden rule: Java calculates every number; the AI writes the wording and suggests the budget split.** Every number (totals, runway, percentages, report figures) comes from Java. The AI only proposes a split, writes tips and plans, and words the report. If the AI is unavailable, the app shows a fallback and keeps running.
 
 ```
 Add expense
   Web page (web/) -> WebServer -> input validation
   -> TransactionService saves expense in Transaction[] (cents)
-  -> optional round-up -> SavingsTransaction into a SavingsGoal
+  -> optional round-up -> spare change added to a SavingsGoal (saved in goals.txt)
   -> if budget almost gone: LowRunwayException (after saving) -> warning shown
 
 Budget setup (F1)
@@ -88,6 +88,7 @@ Main: CampusSaverApp (console menu), WebServer (connects web/ pages to services)
 4. Run from the project root (so `data/` is created there):
    - Web app: `java -cp out campussaver.web.WebServer`, then open http://localhost:8080
    - Console version: `java -cp out campussaver.main.CampusSaverApp`
+   - Run the web app and the console version in separate sessions, not at the same time: both save goals to `data/goals.txt`.
 
 ## Data files (`data/`)
 | File | Format |
